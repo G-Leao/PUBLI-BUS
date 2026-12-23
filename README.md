@@ -1,194 +1,236 @@
 # PUBLI-BUS
 
-<p align="center">
-  Sistema web para gerenciamento e divulgação de publicidade em transporte coletivo.
-</p>
+Sistema web **full-stack** para gerenciamento e divulgação de publicidade em
+transporte coletivo: anunciantes, empresas, ônibus, espaços publicitários,
+campanhas, mídias, tablets de exibição, métricas e relatórios — com API REST
+própria, autenticação JWT e controle de acesso por papel.
 
-<p align="center">
-  <a href="https://github.com/G-Leao/PUBLI-BUS">Repositório</a>
-</p>
+> **Status: em desenvolvimento.** O backend está implementado e coberto por
+> testes smoke automatizados rodando contra um PostgreSQL real. Ainda **não há
+> demo pública nem deploy de produção confirmados** (ver
+> [Status e limitações](#status-e-limitações-conhecidas)).
 
 ---
 
 ## Sobre o projeto
 
-O **PUBLI-BUS** é uma aplicação web desenvolvida para gerenciamento de publicidade em ônibus, com foco em uma experiência moderna, intuitiva e responsiva.
+O **PUBLI-BUS** conecta anunciantes aos espaços publicitários disponíveis em
+veículos de transporte coletivo. A plataforma organiza o ciclo completo da
+publicidade embarcada:
 
-A proposta do projeto é criar uma plataforma capaz de conectar anunciantes aos espaços publicitários disponíveis em veículos de transporte coletivo, permitindo organizar campanhas e centralizar informações relacionadas à publicidade.
+- cadastro de **empresas e anunciantes**;
+- cadastro de **ônibus** e dos **espaços publicitários** de cada veículo
+  (lateral externa, traseira, painel interno etc., com preço e status);
+- criação de **campanhas** com período, orçamento, ônibus/espaços vinculados e
+  **mídias** (imagem/vídeo) enviadas por upload;
+- **tablets** instalados nos ônibus que exibem as campanhas ativas em tela
+  cheia (página *Player*, com cache para funcionar offline) e registram
+  **impressões** de exibição;
+- **dashboard, métricas e relatórios** a partir das impressões registradas.
 
-A interface foi desenvolvida priorizando uma experiência visual moderna, utilizando animações, transições suaves e componentes interativos para melhorar a navegação.
+É um projeto de portfólio e laboratório de engenharia de software, construído
+para evoluir em direção a uma solução real de mídia out-of-home em transporte
+coletivo.
 
----
+## Funcionalidades implementadas
+
+### Autenticação e acesso
+
+- Registro, login e perfil (`/auth/register`, `/auth/login`, `/auth/me`)
+  com senha em hash **bcrypt** e sessão **JWT**
+- Verificação de e-mail por código **OTP** de 6 dígitos
+  (`/auth/verify-otp`, `/auth/resend-otp`)
+- Recuperação de senha com token de uso único e expiração
+  (`/auth/forgot-password`, `/auth/reset-password`)
+- **RBAC** por papel: `ADMIN`, `OPERATOR` e `ADVERTISER`, aplicado nas rotas
+  da API (anunciante só enxerga os próprios dados)
+- Rate limiting global e mais rígido nas rotas de autenticação/OTP
+- Planos `FREE` / `PLUS` / `PRO` com limites de anunciantes, campanhas e
+  tablets definidos no backend
+
+### Gestão (API REST + telas)
+
+- **Empresas e anunciantes** — cadastro e edição (tela *Anunciantes*)
+- **Ônibus** — cadastro com código, placa, modelo, linha e status
+  (`ACTIVE` / `MAINTENANCE` / `INACTIVE`)
+- **Espaços publicitários** — tipo, preço e status
+  (`AVAILABLE` / `OCCUPIED` / `MAINTENANCE`); ao ativar uma campanha, os
+  espaços vinculados passam a `OCCUPIED`
+- **Campanhas** — criação/edição, vínculo com ônibus e espaços, e transições
+  de status (`DRAFT` → `SCHEDULED` → `ACTIVE` → `PAUSED` / `FINISHED` /
+  `CANCELLED`) (tela *Campanhas*)
+- **Mídias** — upload com validação de tipo e tamanho (JPEG, PNG, WebP e
+  MP4), via Multer + camada de storage (disco local em dev ou Supabase
+  Storage)
+- **Tablets** — cadastro, status (`ONLINE` / `OFFLINE` / `MAINTENANCE`) e
+  último contato (`lastSeenAt`) (tela *Tablets*)
+- **Player** — página de exibição em tela cheia para o tablet do ônibus:
+  reproduz as mídias das campanhas ativas/agendadas dentro do período, com
+  controles, relógio, indicador de conexão e cache de mídia (Cache API +
+  `localStorage`) para continuar exibindo offline
+- **Impressões** — registro de cada exibição (campanha + tablet + duração),
+  que alimenta as métricas e atualiza o tablet para `ONLINE`
+- **Dashboard** — indicadores agregados a partir dos dados reais do banco,
+  escopados por papel (tela inicial)
+- **Métricas e relatórios** — impressões por campanha, ônibus, tablet e
+  período, com filtros e série diária
+
+### Interface
+
+- React com rotas protegidas (login, registro, esqueci/redefinir senha,
+  dashboard, anunciantes, campanhas, tablets, perfil, configurações e central
+  de ajuda)
+- Tema claro/escuro, componentes acessíveis (Radix UI), animações com Framer
+  Motion e ícones Lucide
+- Cliente HTTP centralizado (`src/services/api.js`) com mapeamento
+  snake_case ⇄ camelCase; `src/API/localClient.js` adapta a interface das
+  telas para a API. O `localStorage` guarda apenas token/sessão e o cache do
+  Player
 
 ## Arquitetura
 
 ```text
-Frontend
-   ↓
-REST API
-   ↓
-Express
-   ↓
-Prisma
-   ↓
-PostgreSQL
+┌─────────────────────────────┐        ┌──────────────────────────────┐
+│  Frontend (raiz do repo)    │  HTTP  │  Backend (backend/)          │
+│  React 18 + Vite 6          │ ─────► │  Node.js + Express 4         │
+│  Tailwind CSS 3 + Radix UI  │  /api  │  JWT + bcrypt + Zod          │
+│  React Router + React Query │        │  Helmet + CORS + rate limit  │
+└─────────────────────────────┘        └──────────────┬───────────────┘
+                                                      │ Prisma 5
+                                               ┌──────▼───────┐
+                                               │  PostgreSQL  │
+                                               └──────────────┘
+        Uploads: Multer → storageService → disco local (dev)
+                                        └► Supabase Storage (opcional)
 ```
 
-A aplicação é **full-stack**:
+Em desenvolvimento, o Vite faz proxy de `/api` e `/uploads` para o backend,
+então não há problema de CORS localmente.
 
-| Camada | Tecnologia |
-|--------|-----------|
-| Frontend | React + Vite + Tailwind CSS |
-| API REST | Node.js + Express |
-| ORM | Prisma |
-| Banco de dados | PostgreSQL |
-| Autenticação | JWT + bcryptjs |
-| Validação | Zod |
-| Uploads | Multer + storageService (local dev / Supabase Storage) |
+### Modelo de dados (Prisma)
 
-O frontend consome a API através de `src/services/api.js` (cliente HTTP
-centralizado) e o `src/API/localClient.js` atua como adaptador para as telas,
-preservando a gestão de sessão via JWT. LocalStorage é usado apenas para
-token/sessão, preferências e conteúdos locais de referência.
+`User` (papel + plano) · `AuthCode` (OTP/reset) · `Company` · `Advertiser` ·
+`Bus` · `AdvertisingSpace` · `Campaign` · `CampaignBus` · `CampaignSpace` ·
+`Media` · `Tablet` · `Impression` — com migrations versionadas em
+`backend/prisma/migrations/`.
 
-## Características
+## Stack
 
-* Interface moderna e responsiva
-* Animações e transições entre elementos
-* Componentes interativos
-* Layout adaptável para diferentes dispositivos
-* Navegação intuitiva
-* Estrutura componentizada
-* Design focado em experiência do usuário
-* Arquitetura preparada para expansão
-* Desenvolvimento utilizando React
-* Build e desenvolvimento utilizando Vite
-
----
-
-## Animações e experiência visual
-
-O projeto utiliza animações para tornar a interface mais dinâmica e melhorar a experiência de navegação.
-
-Entre os recursos utilizados estão:
-
-* Animações de entrada de elementos
-* Transições suaves
-* Efeitos de hover
-* Animações em componentes da interface
-* Mudanças de estado com transições
-* Elementos interativos
-* Animações durante a navegação
-* Efeitos visuais para destacar informações importantes
-
-As animações são utilizadas de forma funcional, evitando excesso de elementos que possam prejudicar a usabilidade.
-
----
-
-## Tecnologias
-
-### Front-end
-
-* React
-* JavaScript
-* HTML5
-* CSS3
-* Tailwind CSS
-* Vite
-
-### Ferramentas
-
-* Git
-* GitHub
-* ESLint
-* PostCSS
-* Lucide React
-
----
+| Camada          | Tecnologias                                                                 |
+|-----------------|-----------------------------------------------------------------------------|
+| Frontend        | React 18, Vite 6, Tailwind CSS 3, React Router 6, TanStack Query 5, Radix UI, Framer Motion, Lucide React, Zod |
+| API REST        | Node.js, Express 4, Helmet, CORS, express-rate-limit                        |
+| Autenticação    | JWT (`jsonwebtoken`) + `bcryptjs`, códigos OTP com hash no banco            |
+| Validação       | Zod (payloads das rotas e variáveis de ambiente)                            |
+| Banco de dados  | PostgreSQL via Prisma 5 (schema, migrations e seed)                         |
+| Uploads         | Multer (memória) + `storageService` (local ou Supabase Storage)             |
+| Testes          | Smoke test próprio com PostgreSQL embarcado (`embedded-postgres`)           |
+| Ferramentas     | ESLint 9, PostCSS, Git/GitHub                                               |
 
 ## Estrutura do projeto
 
 ```text
 PUBLI-BUS/
-│
-├── frontend → (raiz do repositório, aplicação React)
-│   ├── src/
-│   │   ├── API/localClient.js      # adaptador de persistência (delega à API)
-│   │   ├── services/api.js         # cliente HTTP centralizado da REST API
-│   │   ├── components/
-│   │   ├── pages/
-│   │   └── ...
-│   ├── index.html
-│   ├── package.json
-│   └── vite.config.js
+├── src/                        # frontend React (raiz do repositório)
+│   ├── API/localClient.js      # adaptador consumido pelas telas
+│   ├── services/api.js         # cliente HTTP centralizado da REST API
+│   ├── components/             # Layout, ProtectedRoute, ui/ (Radix) etc.
+│   ├── pages/                  # Home, Advertisers, Campaigns, Tablets,
+│   │                           # Player, Login, Register, Profile...
+│   ├── lib/  hooks/  utils/  config/
+│   └── main.jsx / App.jsx      # rotas da aplicação
+├── index.html
+├── package.json                # scripts do frontend
+├── vite.config.js              # alias @/ e proxy /api + /uploads
+├── tailwind.config.js
+├── vercel.json                 # rewrite de SPA (fallback p/ index.html)
 │
 ├── backend/
 │   ├── prisma/
-│   │   ├── schema.prisma           # modelos PostgreSQL
-│   │   ├── seed.js                 # dados de desenvolvimento
-│   │   └── migrations/
+│   │   ├── schema.prisma       # modelos PostgreSQL
+│   │   ├── migrations/         # migrations versionadas
+│   │   └── seed.js             # dados de desenvolvimento
 │   ├── scripts/
-│   │   ├── dev-db.mjs              # PostgreSQL local sem instalação
-│   │   └── smoke-test.mjs          # suíte de testes da API
+│   │   ├── dev-db.mjs          # PostgreSQL local embarcado (dev)
+│   │   ├── smoke-test.mjs      # suíte de testes da API
+│   │   └── integrity-check.mjs
 │   ├── src/
+│   │   ├── config/             # env (Zod), Prisma, limites de plano
 │   │   ├── controllers/
-│   │   ├── routes/
-│   │   ├── services/
-│   │   ├── middlewares/
-│   │   ├── models/ (via Prisma)
-│   │   ├── config/
+│   │   ├── routes/             # rotas *Routes.js montadas em routes/index.js
+│   │   ├── services/           # regras de negócio + storage/e-mail
+│   │   ├── middlewares/        # auth JWT, RBAC, validação, upload, rate limit
 │   │   ├── utils/
-│   │   ├── app.js
+│   │   ├── app.js              # Express: Helmet, CORS, /uploads, /api
 │   │   └── server.js
-│   ├── .env.example
-│   └── package.json
+│   ├── package.json            # scripts do backend
+│   └── README.md               # detalhes do backend
 │
-├── .gitignore
 └── README.md
 ```
 
-## Instalação (full-stack)
+> Nota de manutenção: em `backend/src/routes`, `services`, `middlewares` e
+> `utils` coexistem alguns arquivos com nomenclatura antiga (ex.:
+> `routes/auth.js` ao lado de `routes/authRoutes.js`). O ponto de entrada
+> (`routes/index.js`) usa os arquivos `*Routes.js`; os demais são legado a
+> remover.
+
+## Como rodar localmente
+
+Pré-requisitos: **Node.js 18+** e npm. PostgreSQL instalado é opcional (há um
+modo com banco embarcado para desenvolvimento).
 
 ### 1. Backend
 
 ```bash
 cd backend
 npm install
-cp .env.example .env
 ```
 
-Configure o `.env` com a sua `DATABASE_URL` (PostgreSQL).
+Crie o arquivo `backend/.env` (ele não é versionado) com, no mínimo:
 
-**Opção A — PostgreSQL já instalado:**
-
-```bash
-npm run prisma:generate
-npm run prisma:migrate
-npm run seed
-npm run dev        # API em http://localhost:4000
+```env
+DATABASE_URL=
+JWT_SECRET=
 ```
 
-**Opção B — sem PostgreSQL instalado (desenvolvimento):**
+`JWT_SECRET` precisa ter pelo menos 16 caracteres. As demais variáveis são
+opcionais e têm padrões de desenvolvimento — ver
+[Variáveis de ambiente](#variáveis-de-ambiente).
+
+**Opção A — sem PostgreSQL instalado (recomendado para testar):**
 
 ```bash
-npm run db:dev:init   # sobe um PostgreSQL real local (embedded) + migrations + seed
+npm run db:dev:init   # sobe um PostgreSQL real local (embarcado),
+                      # aplica as migrations e roda o seed
 npm run dev           # em outro terminal: API em http://localhost:4000
 ```
 
+**Opção B — com o seu PostgreSQL:**
+
+```bash
+# aponte DATABASE_URL no .env para o seu banco e então:
+npm run prisma:generate
+npm run prisma:migrate
+npm run seed
+npm run dev           # API em http://localhost:4000
+```
+
+Confira com `GET http://localhost:4000/api/health`.
+
 ### 2. Frontend
 
-Em outro terminal, na raiz:
+Em outro terminal, na raiz do repositório:
 
 ```bash
 npm install
-npm run dev    # em http://localhost:5173
+npm run dev           # http://localhost:5173
 ```
 
-O Vite redireciona `/api` e `/uploads` para o backend em desenvolvimento
-(proxy configurado em `vite.config.js`). Em produção, defina `VITE_API_URL`
-apontando para a API (ex.: `VITE_API_URL=https://api.publibus.com/api`).
-
 ### Credenciais de desenvolvimento (seed)
+
+Criadas pelo seed **apenas para desenvolvimento local** — nunca use em
+produção:
 
 ```text
 admin@publibus.dev      / admin123      (ADMIN)
@@ -196,79 +238,154 @@ operator@publibus.dev   / operator123   (OPERATOR)
 anunciante@publibus.dev / anunciante123 (ADVERTISER)
 ```
 
-### Testes do backend
+O seed também cria empresas, ônibus, espaços, campanhas e tablets de exemplo
+(marcados como DEV).
+
+Em modo de desenvolvimento, os códigos OTP e links de recuperação de senha
+são impressos no console do backend (não há provedor de e-mail configurado).
+
+## Variáveis de ambiente
+
+Apenas os nomes — valores reais nunca devem ser commitados. O backend valida
+todas com Zod na inicialização (`backend/src/config/env.js`) e encerra com
+erro se algo obrigatório estiver faltando ou inválido.
+
+**Backend (`backend/.env`)**
+
+| Variável                    | Obrigatória | Para quê                                              |
+|-----------------------------|-------------|-------------------------------------------------------|
+| `DATABASE_URL`              | Sim         | Conexão do Prisma com o PostgreSQL                    |
+| `JWT_SECRET`                | Sim         | Assinatura dos tokens JWT (mín. 16 caracteres)        |
+| `NODE_ENV`                  | Não         | `development`, `test` ou `production`                 |
+| `PORT`                      | Não         | Porta da API                                          |
+| `JWT_EXPIRES_IN`            | Não         | Validade do token JWT                                 |
+| `FRONTEND_URL`              | Não         | Origens permitidas no CORS (separadas por vírgula)    |
+| `API_URL`                   | Não         | URL pública da API (monta as URLs de upload local)    |
+| `MAX_FILE_SIZE_MB`          | Não         | Tamanho máximo de upload de mídia                     |
+| `STORAGE_DRIVER`            | Não         | `local` (disco) ou `supabase`                         |
+| `SUPABASE_URL`              | Se Supabase | URL do projeto Supabase                               |
+| `SUPABASE_SERVICE_ROLE_KEY` | Se Supabase | Chave de serviço do Supabase Storage                  |
+| `SUPABASE_BUCKET`           | Não         | Bucket das mídias no Supabase Storage                 |
+| `RATE_LIMIT_MAX`            | Não         | Limite geral de requisições                           |
+| `RATE_LIMIT_AUTH_MAX`       | Não         | Limite nas rotas de autenticação                      |
+| `RATE_LIMIT_OTP_MAX`        | Não         | Limite nas rotas de OTP                               |
+| `AUTH_DEV_MODE`             | Não         | Em dev, expõe OTP/link de reset no console/resposta; deve ficar desligado em produção |
+
+**Frontend (`.env` na raiz, opcional em dev)**
+
+| Variável              | Para quê                                                                 |
+|-----------------------|--------------------------------------------------------------------------|
+| `VITE_API_URL`        | URL da API em produção; em dev, o padrão usa o proxy `/api` do Vite      |
+| `VITE_DEV_API_TARGET` | Alvo do proxy de desenvolvimento do Vite (padrão: backend local)         |
+
+## Scripts
+
+**Frontend (raiz)**
+
+| Comando             | O que faz                                  |
+|---------------------|--------------------------------------------|
+| `npm run dev`       | Servidor de desenvolvimento (Vite)         |
+| `npm run build`     | Build de produção                          |
+| `npm run preview`   | Pré-visualiza o build                      |
+| `npm run lint`      | ESLint                                     |
+| `npm run lint:fix`  | ESLint com correção automática             |
+| `npm run typecheck` | Checagem de tipos via `jsconfig.json`      |
+
+**Backend (`backend/`)**
+
+| Comando                   | O que faz                                              |
+|---------------------------|--------------------------------------------------------|
+| `npm run dev`             | API com reload automático (`node --watch`)             |
+| `npm start`               | API em modo normal                                     |
+| `npm run db:dev`          | PostgreSQL embarcado de desenvolvimento                |
+| `npm run db:dev:init`     | Banco embarcado + migrations + seed                    |
+| `npm run prisma:generate` | Gera o Prisma Client                                   |
+| `npm run prisma:migrate`  | Cria/aplica migrations em dev                          |
+| `npm run prisma:deploy`   | Aplica migrations em produção                          |
+| `npm run prisma:studio`   | Interface visual do banco                              |
+| `npm run seed`            | Popula dados de desenvolvimento                        |
+| `npm run test:smoke`      | Testes automatizados da API (ver abaixo)               |
+
+## Testes
 
 ```bash
 cd backend
-npm run test:smoke    # valida migrations, seed e todos os endpoints principais
+npm run test:smoke
 ```
 
----
+O smoke test sobe um **PostgreSQL real temporário** (embarcado), aplica as
+migrations, roda o seed e valida os principais fluxos da API com dezenas de
+verificações: health check, login dos três papéis, RBAC (403 para quem não
+tem permissão), CRUD de ônibus/tablets/espaços/anunciantes/campanhas,
+transição de status ocupando o espaço, impressões e métricas, dashboard
+escopado por anunciante, isolamento entre anunciantes, upload válido e
+inválido, e o ciclo completo de recuperação de senha (token de uso único,
+expirado e inválido).
 
-## Desenvolvimento
+## API (resumo)
 
-O projeto foi estruturado utilizando componentes reutilizáveis, permitindo que novas funcionalidades sejam adicionadas sem comprometer a organização da aplicação.
+Base: `/api`. Tudo exige JWT, exceto health check e as rotas de
+autenticação.
 
-A utilização de React permite dividir a interface em componentes independentes, enquanto o Tailwind CSS facilita a construção e manutenção do design responsivo.
+| Grupo                 | Rotas principais                                             |
+|-----------------------|--------------------------------------------------------------|
+| Health                | `GET /health`                                                |
+| Autenticação          | `POST /auth/register`, `/auth/login`, `GET/PATCH /auth/me`, `POST /auth/verify-otp`, `/auth/resend-otp`, `/auth/forgot-password`, `/auth/reset-password` |
+| Usuários              | `/users`                                                     |
+| Empresas              | `/companies`                                                 |
+| Anunciantes           | `/advertisers`                                               |
+| Ônibus                | `/buses`                                                     |
+| Espaços publicitários | `/advertising-spaces`                                        |
+| Campanhas             | `/campaigns`, `PATCH /campaigns/:id/status`, `/campaigns/:id/media` |
+| Tablets               | `/tablets`                                                   |
+| Impressões            | `/impressions`                                               |
+| Métricas              | `/metrics` (por campanha/ônibus/tablet/período)              |
+| Dashboard             | `/dashboard`                                                 |
+| Relatórios            | `/reports` (campanhas, campanha, anunciante, com filtros)    |
+| Mídias/uploads        | `/media`, `/uploads`                                         |
 
-O Vite é utilizado como ferramenta de desenvolvimento e build da aplicação.
+## Status e limitações conhecidas
 
----
+**Em desenvolvimento ativo.** Implementado e testado localmente: API completa
+com RBAC, campanhas/mídias/tablets/impressões, métricas/relatórios, Player
+com cache offline e testes smoke.
 
-## Funcionalidades
+Ainda **não** está pronto / não confirmado:
 
-### Implementadas
+- [ ] **Deploy de produção** (backend e frontend) e demo pública — o
+      `vercel.json` de SPA existe, mas não há URL pública confirmada
+- [ ] **Envio real de e-mails** — em dev, OTP e link de reset vão para o
+      console; em produção, sem provedor configurado, o serviço de e-mail
+      responde 503 em vez de fingir o envio
+- [ ] **Pagamentos** — planos e limites existem, mas a cobrança não está
+      integrada (a tela de upgrade apenas informa que o pagamento online
+      será integrado; nenhum gateway está conectado)
+- [ ] **Storage definitivo validado em produção** — o driver Supabase está
+      implementado atrás da `storageService`, mas o padrão é disco local e o
+      caminho Supabase ainda não foi validado em ambiente real
+- [ ] Limpeza dos arquivos legados duplicados no backend (ver nota na
+      estrutura)
 
-* [x] Sistema de autenticação (JWT + bcrypt, register/login/me/forgot/reset)
-* [x] Sistema de permissões (ADMIN / OPERATOR / ADVERTISER)
-* [x] Dashboard administrativo (endpoint com dados reais do banco)
-* [x] Cadastro de anunciantes e empresas (endpoints + telas)
-* [x] Cadastro e gerenciamento de ônibus (endpoints)
-* [x] Gerenciamento de espaços publicitários (endpoints)
-* [x] Criação e gerenciamento de campanhas (endpoints + telas)
-* [x] Controle de campanhas ativas (transições de status)
-* [x] Métricas de publicidade (impressões, por campanha/ônibus/tablet/período)
-* [x] Relatórios (campanhas, campanha, anunciante, com filtros)
-* [x] Upload de materiais publicitários (validação de tipo/tamanho)
-* [x] Integração com banco de dados (Prisma + PostgreSQL)
-* [x] API REST (users, companies, advertisers, buses, spaces, campaigns, media, tablets, metrics, dashboard, reports)
+## Documentação complementar
 
-### Planejadas
-
-* [ ] Upload em storage definitivo (a camada `storageService` está preparada para Supabase)
-* [ ] Sistema de pagamentos
-* [ ] Envio real de e-mails (OTP e recuperação de senha)
-* [ ] Deploy do backend
-
----
-
-## Status
-
-**Em desenvolvimento**
-
-O backend está implementado e testado localmente com PostgreSQL. O projeto continua
-recebendo novas funcionalidades, melhorias de arquitetura e integrações.
-
----
+A raiz do repositório contém documentos de acompanhamento do desenvolvimento
+(`SETUP_LOCAL.md`, `INTEGRATION_GUIDE.md`, `BACKEND_STATUS.md`,
+`FINAL_STATUS.md`, entre outros) e `backend/README.md` detalha o backend.
+São registros do processo e podem estar defasados em relação ao código; este
+README descreve o estado atual.
 
 ## Objetivo
 
-O PUBLI-BUS foi desenvolvido com o objetivo de aplicar conhecimentos de desenvolvimento web e engenharia de software na construção de uma aplicação que possa evoluir de um projeto de portfólio para uma solução real de gerenciamento de publicidade em transporte coletivo.
-
-O projeto também serve como laboratório para desenvolvimento de interfaces modernas, componentização, responsividade, animações e integração futura com serviços externos.
-
----
+Aplicar conhecimentos de desenvolvimento web e engenharia de software na
+construção de uma aplicação full-stack completa — autenticação, autorização,
+modelagem relacional, uploads, métricas e uma interface moderna — que possa
+evoluir de projeto de portfólio para uma solução real de gerenciamento de
+publicidade em transporte coletivo.
 
 ## Desenvolvedor
 
-**G-Leao**
+**Gustavo Leão Mota** — estudante de Engenharia de Software, focado em
+desenvolvimento web.
 
-Desenvolvedor focado em desenvolvimento web e estudante de Engenharia de Software.
-
-GitHub:
-
-https://github.com/G-Leao
-
-Repositório:
-
-https://github.com/G-Leao/PUBLI-BUS
+- GitHub: https://github.com/G-Leao
+- Repositório: https://github.com/G-Leao/PUBLI-BUS
