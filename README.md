@@ -2,7 +2,7 @@
 
 Sistema web **full-stack** para gerenciamento e divulgação de publicidade em
 transporte coletivo: anunciantes, empresas, ônibus, espaços publicitários,
-campanhas, mídias, tablets de exibição, métricas e relatórios — com API REST
+campanhas, mídias, tablets de exibição, métricas e relatórios, com API REST
 própria, autenticação JWT e controle de acesso por papel.
 
 > **Status: em desenvolvimento.** O backend está implementado e coberto por
@@ -50,29 +50,29 @@ coletivo.
 
 ### Gestão (API REST + telas)
 
-- **Empresas e anunciantes** — cadastro e edição (tela *Anunciantes*)
-- **Ônibus** — cadastro com código, placa, modelo, linha e status
+- **Empresas e anunciantes**: cadastro e edição (tela *Anunciantes*)
+- **Ônibus**: cadastro com código, placa, modelo, linha e status
   (`ACTIVE` / `MAINTENANCE` / `INACTIVE`)
-- **Espaços publicitários** — tipo, preço e status
+- **Espaços publicitários**: tipo, preço e status
   (`AVAILABLE` / `OCCUPIED` / `MAINTENANCE`); ao ativar uma campanha, os
   espaços vinculados passam a `OCCUPIED`
-- **Campanhas** — criação/edição, vínculo com ônibus e espaços, e transições
+- **Campanhas**: criação/edição, vínculo com ônibus e espaços, e transições
   de status (`DRAFT` → `SCHEDULED` → `ACTIVE` → `PAUSED` / `FINISHED` /
   `CANCELLED`) (tela *Campanhas*)
-- **Mídias** — upload com validação de tipo e tamanho (JPEG, PNG, WebP e
+- **Mídias**: upload com validação de tipo e tamanho (JPEG, PNG, WebP e
   MP4), via Multer + camada de storage (disco local em dev ou Supabase
   Storage)
-- **Tablets** — cadastro, status (`ONLINE` / `OFFLINE` / `MAINTENANCE`) e
+- **Tablets**: cadastro, status (`ONLINE` / `OFFLINE` / `MAINTENANCE`) e
   último contato (`lastSeenAt`) (tela *Tablets*)
-- **Player** — página de exibição em tela cheia para o tablet do ônibus:
+- **Player**: página de exibição em tela cheia para o tablet do ônibus:
   reproduz as mídias das campanhas ativas/agendadas dentro do período, com
   controles, relógio, indicador de conexão e cache de mídia (Cache API +
   `localStorage`) para continuar exibindo offline
-- **Impressões** — registro de cada exibição (campanha + tablet + duração),
+- **Impressões**: registro de cada exibição (campanha + tablet + duração),
   que alimenta as métricas e atualiza o tablet para `ONLINE`
-- **Dashboard** — indicadores agregados a partir dos dados reais do banco,
+- **Dashboard**: indicadores agregados a partir dos dados reais do banco,
   escopados por papel (tela inicial)
-- **Métricas e relatórios** — impressões por campanha, ônibus, tablet e
+- **Métricas e relatórios**: impressões por campanha, ônibus, tablet e
   período, com filtros e série diária
 
 ### Interface
@@ -111,7 +111,7 @@ então não há problema de CORS localmente.
 
 `User` (papel + plano) · `AuthCode` (OTP/reset) · `Company` · `Advertiser` ·
 `Bus` · `AdvertisingSpace` · `Campaign` · `CampaignBus` · `CampaignSpace` ·
-`Media` · `Tablet` · `Impression` — com migrations versionadas em
+`Media` · `Tablet` · `Impression`, com migrations versionadas em
 `backend/prisma/migrations/`.
 
 ## Stack
@@ -195,10 +195,10 @@ JWT_SECRET=
 ```
 
 `JWT_SECRET` precisa ter pelo menos 16 caracteres. As demais variáveis são
-opcionais e têm padrões de desenvolvimento — ver
+opcionais e têm padrões de desenvolvimento, ver
 [Variáveis de ambiente](#variáveis-de-ambiente).
 
-**Opção A — sem PostgreSQL instalado (recomendado para testar):**
+**Opção A, sem PostgreSQL instalado (recomendado para testar):**
 
 ```bash
 npm run db:dev:init   # sobe um PostgreSQL real local (embarcado),
@@ -206,7 +206,7 @@ npm run db:dev:init   # sobe um PostgreSQL real local (embarcado),
 npm run dev           # em outro terminal: API em http://localhost:4000
 ```
 
-**Opção B — com o seu PostgreSQL:**
+**Opção B, com o seu PostgreSQL:**
 
 ```bash
 # aponte DATABASE_URL no .env para o seu banco e então:
@@ -229,7 +229,7 @@ npm run dev           # http://localhost:5173
 
 ### Credenciais de desenvolvimento (seed)
 
-Criadas pelo seed **apenas para desenvolvimento local** — nunca use em
+Criadas pelo seed **apenas para desenvolvimento local**: nunca use em
 produção:
 
 ```text
@@ -246,7 +246,7 @@ são impressos no console do backend (não há provedor de e-mail configurado).
 
 ## Variáveis de ambiente
 
-Apenas os nomes — valores reais nunca devem ser commitados. O backend valida
+Apenas os nomes, valores reais nunca devem ser commitados. O backend valida
 todas com Zod na inicialização (`backend/src/config/env.js`) e encerra com
 erro se algo obrigatório estiver faltando ou inválido.
 
@@ -352,15 +352,15 @@ com cache offline e testes smoke.
 
 Ainda **não** está pronto / não confirmado:
 
-- [ ] **Deploy de produção** (backend e frontend) e demo pública — o
+- [ ] **Deploy de produção** (backend e frontend) e demo pública, o
       `vercel.json` de SPA existe, mas não há URL pública confirmada
-- [ ] **Envio real de e-mails** — em dev, OTP e link de reset vão para o
+- [ ] **Envio real de e-mails**: em dev, OTP e link de reset vão para o
       console; em produção, sem provedor configurado, o serviço de e-mail
       responde 503 em vez de fingir o envio
-- [ ] **Pagamentos** — planos e limites existem, mas a cobrança não está
+- [ ] **Pagamentos**: planos e limites existem, mas a cobrança não está
       integrada (a tela de upgrade apenas informa que o pagamento online
       será integrado; nenhum gateway está conectado)
-- [ ] **Storage definitivo validado em produção** — o driver Supabase está
+- [ ] **Storage definitivo validado em produção**: o driver Supabase está
       implementado atrás da `storageService`, mas o padrão é disco local e o
       caminho Supabase ainda não foi validado em ambiente real
 - [ ] Limpeza dos arquivos legados duplicados no backend (ver nota na
@@ -377,14 +377,14 @@ README descreve o estado atual.
 ## Objetivo
 
 Aplicar conhecimentos de desenvolvimento web e engenharia de software na
-construção de uma aplicação full-stack completa — autenticação, autorização,
-modelagem relacional, uploads, métricas e uma interface moderna — que possa
+construção de uma aplicação full-stack completa, autenticação, autorização,
+modelagem relacional, uploads, métricas e uma interface moderna, que possa
 evoluir de projeto de portfólio para uma solução real de gerenciamento de
 publicidade em transporte coletivo.
 
 ## Desenvolvedor
 
-**Gustavo Leão Mota** — estudante de Engenharia de Software, focado em
+**Gustavo Leão Mota**: estudante de Engenharia de Software, focado em
 desenvolvimento web.
 
 - GitHub: https://github.com/G-Leao
