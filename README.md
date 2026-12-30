@@ -144,6 +144,9 @@ PUBLI-BUS/
 ├── vite.config.js              # alias @/ e proxy /api + /uploads
 ├── tailwind.config.js
 ├── vercel.json                 # rewrite de SPA (fallback p/ index.html)
+├── docker-compose.yml          # banco + API + frontend com um comando
+├── Dockerfile / nginx.conf     # build do frontend servido pelo nginx
+├── .env.example                # variáveis do compose, sem segredos reais
 │
 ├── backend/
 │   ├── prisma/
@@ -164,6 +167,8 @@ PUBLI-BUS/
 │   │   ├── app.js              # Express: Helmet, CORS, /uploads, /api
 │   │   └── server.js
 │   ├── package.json            # scripts do backend
+│   ├── Dockerfile              # imagem da API (migrations ao iniciar)
+│   ├── .env.example            # variáveis da API fora do Docker
 │   └── README.md               # detalhes do backend
 │
 └── README.md
@@ -180,6 +185,36 @@ PUBLI-BUS/
 Pré-requisitos: **Node.js 18+** e npm. PostgreSQL instalado é opcional (há um
 modo com banco embarcado para desenvolvimento).
 
+### Como rodar com Docker (do zero)
+
+Pré-requisito: Docker com o plugin Compose. Na raiz do repositório:
+
+```bash
+cp .env.example .env   # ajuste o JWT_SECRET dentro do .env
+docker compose up --build
+```
+
+Isso sobe três serviços: PostgreSQL (`db`, porta 5432), API (`api`, porta
+4000, aplicando as migrations versionadas ao iniciar) e frontend (`web`,
+porta 5173, servido pelo nginx com `/api` e `/uploads` repassados para a
+API). Confira com `GET http://localhost:4000/api/health` e abra
+`http://localhost:5173`.
+
+Para popular os dados de desenvolvimento (usuários e exemplos do seed),
+rode uma vez, com os serviços no ar:
+
+```bash
+docker compose exec api npm run seed
+```
+
+As credenciais criadas são as da seção
+[Credenciais de desenvolvimento](#credenciais-de-desenvolvimento-seed),
+apenas para uso local. Para parar tudo: `docker compose down`. Os dados do
+banco e os uploads ficam nos volumes `publibus-db` e `publibus-uploads`;
+`docker compose down -v` apaga esses volumes e volta ao zero.
+
+Sem Docker, o caminho manual é o abaixo.
+
 ### 1. Backend
 
 ```bash
@@ -187,11 +222,11 @@ cd backend
 npm install
 ```
 
-Crie o arquivo `backend/.env` (ele não é versionado) com, no mínimo:
+Crie o arquivo `backend/.env` (ele não é versionado) a partir do exemplo
+versionado, que já combina com o banco do `docker compose up db`:
 
-```env
-DATABASE_URL=
-JWT_SECRET=
+```bash
+cp backend/.env.example backend/.env   # ajuste o JWT_SECRET dentro do .env
 ```
 
 `JWT_SECRET` precisa ter pelo menos 16 caracteres. As demais variáveis são
