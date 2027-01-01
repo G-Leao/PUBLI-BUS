@@ -21,6 +21,12 @@ const statusMap = {
   paused: { label: 'Pausada', className: 'bg-amber-500/15 text-amber-600 dark:text-amber-400' },
 };
 const empty = { name: '', advertiser_name: '', media_type: 'image', media_url: '', start_date: '', end_date: '', status: 'draft', display_order: 0, duration_seconds: 10 };
+const approvalMap = {
+  PENDING: { label: 'Arte aguardando aprovação', className: 'bg-amber-500/15 text-amber-600 dark:text-amber-400' },
+  APPROVED: { label: 'Arte aprovada', className: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' },
+  CHANGES_REQUESTED: { label: 'Ajuste pedido na arte', className: 'bg-orange-500/15 text-orange-600 dark:text-orange-400' },
+  REJECTED: { label: 'Arte rejeitada', className: 'bg-red-500/15 text-red-600 dark:text-red-400' },
+};
 
 export default function Campaigns() {
   const c = useCrud('Campaign', { empty });
@@ -42,6 +48,25 @@ export default function Campaigns() {
       toast({ title: 'Erro no upload', description: err.message, variant: 'destructive' });
     } finally {
       setUploading(false);
+    }
+  };
+
+  const reviewArt = async (it, decision) => {
+    let reason;
+    if (decision !== 'APPROVED') {
+      reason = window.prompt(
+        decision === 'REJECTED'
+          ? 'Motivo da rejeição da arte:'
+          : 'O que precisa ajustar na arte?',
+      );
+      if (!reason?.trim()) return;
+    }
+    try {
+      await localClient.api.media.review(it.media_id, decision, reason);
+      toast({ title: decision === 'APPROVED' ? 'Arte aprovada' : 'Revisão registrada' });
+      c.load();
+    } catch (err) {
+      toast({ title: 'Erro na revisão', description: err.message, variant: 'destructive' });
     }
   };
 
@@ -78,6 +103,21 @@ export default function Campaigns() {
                 {it.advertiser_name || 'Sem anunciante'}
                 {it.start_date && ` · ${new Date(it.start_date).toLocaleDateString('pt-BR')}`}
               </p>
+              {it.media_id && approvalMap[it.media_approval_status] && (
+                <div className="mt-2 space-y-2">
+                  <StatusBadge status={it.media_approval_status} map={approvalMap} />
+                  {it.media_review_reason && (
+                    <p className="text-xs text-muted-foreground">{it.media_review_reason}</p>
+                  )}
+                  {(it.media_approval_status === 'PENDING' || it.media_approval_status === 'CHANGES_REQUESTED') && (
+                    <div className="flex flex-wrap gap-1">
+                      <Button size="sm" onClick={() => reviewArt(it, 'APPROVED')}>Aprovar arte</Button>
+                      <Button size="sm" variant="outline" onClick={() => reviewArt(it, 'CHANGES_REQUESTED')}>Pedir ajuste</Button>
+                      <Button size="sm" variant="ghost" onClick={() => reviewArt(it, 'REJECTED')}>Rejeitar</Button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         ))}

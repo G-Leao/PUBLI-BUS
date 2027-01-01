@@ -6,6 +6,26 @@ import {
   validatePeriod,
   findConflicts,
 } from "./availability.js";
+import { assertApprovedArt } from "./mediaApproval.js";
+
+/**
+ * Nada entra no ônibus sem aprovação: agendar ou ativar exige pelo menos uma
+ * arte aprovada. A conferência roda dentro da transação que muda o status.
+ */
+async function assertArtApprovedFor(db, campaignId, status) {
+  if (status !== "SCHEDULED" && status !== "ACTIVE") return;
+  const media = campaignId
+    ? await db.media.findMany({
+        where: { campaignId },
+        select: { approvalStatus: true },
+      })
+    : [];
+  try {
+    assertApprovedArt(media, status);
+  } catch (error) {
+    throw new ConflictError(error.message);
+  }
+}
 
 /**
  * Bloqueio de conflito de reserva: campanha agendada, ativa ou pausada não
@@ -158,6 +178,7 @@ export async function createCampaign(data, user) {
   } = payload;
 
   const campaign = await prisma.$transaction(async (tx) => {
+    await assertArtApprovedFor(tx, null, rest.status ?? "DRAFT");
     await assertNoSpaceConflict(tx, {
       spaceIds,
       startDate: rest.startDate,
@@ -190,14 +211,18 @@ export async function createCampaign(data, user) {
     });
 
     if (mediaUrl) {
-      await tx.media.create({
+      const media = await tx.media.create({
         data: {
           campaignId: created.id,
           fileName: mediaFileName || "media",
           fileUrl: mediaUrl,
           fileType: mediaType || inferType(mediaUrl),
           fileSize: Number(mediaFileSize ?? 0) || 0,
+          approvalStatus: "PENDING",
         },
+      });
+      await tx.mediaReview.create({
+        data: { mediaId: media.id, reviewerId: user?.id ?? null, decision: "SUBMITTED" },
       });
     }
     return created;
@@ -268,17 +293,44 @@ export async function updateCampaign(id, data, user) {
           fileSize: Number(mediaFileSize ?? 0) || 0,
         };
         if (existingMedia) {
+          // Arquivo trocado volta para revisão: aprovação antiga não vale
+          // para arte nova.
+          const fileChanged = existingMedia.fileUrl !== mediaUrl;
           await tx.media.update({
             where: { id: existingMedia.id },
-            data: dataMedia,
+            data: fileChanged
+              ? {
+                  ...dataMedia,
+                  approvalStatus: "PENDING",
+                  reviewReason: null,
+                  reviewedAt: null,
+                  reviewedById: null,
+                }
+              : dataMedia,
           });
+          if (fileChanged) {
+            await tx.mediaReview.create({
+              data: {
+                mediaId: existingMedia.id,
+                reviewerId: user?.id ?? null,
+                decision: "SUBMITTED",
+              },
+            });
+          }
         } else {
-          await tx.media.create({ data: dataMedia });
+          const media = await tx.media.create({
+            data: { ...dataMedia, approvalStatus: "PENDING" },
+          });
+          await tx.mediaReview.create({
+            data: { mediaId: media.id, reviewerId: user?.id ?? null, decision: "SUBMITTED" },
+          });
         }
       } else if (existingMedia) {
         await tx.media.delete({ where: { id: existingMedia.id } });
       }
     }
+
+    await assertArtApprovedFor(tx, id, rest.status ?? campaign.status);
 
     return result;
   });
@@ -319,6 +371,7 @@ export async function updateCampaignStatus(id, status, user) {
   });
 
   await prisma.$transaction(async (tx) => {
+    await assertArtApprovedFor(tx, id, status);
     await tx.campaign.update({ where: { id }, data: { status } });
 
     // Mantém os espaços coerentes com o ciclo de vida da campanha.

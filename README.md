@@ -377,6 +377,31 @@ bloqueio de conflito de reserva:
 As regras ficam em `backend/src/services/availability.js`, com testes em
 `backend/src/services/availability.test.js` (`cd backend && npm test`).
 
+## Aprovação de arte
+
+Nada entra no ônibus sem aprovação. Toda mídia nasce pendente e o operador
+aprova, pede ajuste ou rejeita, com motivo obrigatório quando a arte não é
+aprovada:
+
+- `GET /api/media/pending-reviews` lista a fila de artes aguardando revisão
+  (operador e administrador).
+- `PATCH /api/media/:id/review` registra a decisão: `APPROVED`,
+  `CHANGES_REQUESTED` ou `REJECTED`, com `reason` quando não aprova.
+- `GET /api/media/:id/reviews` mostra o histórico completo: envio, pedidos
+  de ajuste, rejeição e aprovação, com quem decidiu e quando.
+- Campanha só agenda ou ativa com pelo menos uma arte aprovada. Sem arte
+  aprovada, a API responde 409 e a campanha continua em rascunho.
+- Trocar o arquivo da arte volta a mídia para pendente e registra novo envio
+  no histórico. Aprovação antiga não vale para arte nova.
+- O Player só exibe campanha com arte aprovada.
+- Mídias que já existiam antes desta fase ficaram pendentes de propósito:
+  nenhuma arte antiga foi aprovada retroativamente sem revisão.
+
+As regras ficam em `backend/src/services/mediaApproval.js`, com testes em
+`backend/src/services/mediaApproval.test.js` (`cd backend && npm test`). A
+tela de campanhas mostra o selo de aprovação, o motivo registrado e os botões
+de aprovar, pedir ajuste e rejeitar.
+
 ## API (resumo)
 
 Base: `/api`. Tudo exige JWT, exceto health check e as rotas de
