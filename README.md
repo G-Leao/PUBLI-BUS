@@ -402,6 +402,32 @@ As regras ficam em `backend/src/services/mediaApproval.js`, com testes em
 tela de campanhas mostra o selo de aprovação, o motivo registrado e os botões
 de aprovar, pedir ajuste e rejeitar.
 
+## Playlist do tablet
+
+Cada tablet toca a playlist do ônibus dele, na ordem, só com o que pode
+entrar no ar:
+
+- `GET /api/tablets/:id/playlist` devolve os itens ordenados das campanhas
+  ligadas ao ônibus do tablet, direto ou pelo espaço publicitário, que
+  estejam agendadas ou ativas, dentro do período, dentro da janela de
+  horário e com arte aprovada. Cada arte aprovada vira um item, com a
+  duração dela ou a da campanha, e a resposta traz a duração total do ciclo.
+- A campanha pode ter janela de horário opcional: `displayStartTime` e
+  `displayEndTime` em `HH:MM` no fuso America/Sao_Paulo e
+  `displayWeekdays` com os dias em que a janela abre (0 domingo até 6
+  sábado, vazio é todo dia). Sem janela, toca o dia todo. Janela que cruza
+  a meia-noite, como 22:00 até 02:00, pertence ao dia em que abriu e o fim
+  é exclusivo. Janela incompleta ou com início igual ao fim recebe 422.
+- `?at=` em ISO confere a playlist de outro horário sem marcar o tablet
+  como visto. Sem `at`, sincronizar atualiza o último contato do tablet.
+- Tablet em manutenção ou sem ônibus devolve playlist vazia.
+- O Player aplica a mesma janela, reavalia a cada minuto e guarda as
+  campanhas no cache: uma janela que abre depois entra sozinha, mesmo
+  offline.
+
+As regras ficam em `backend/src/services/playlist.js`, com testes em
+`backend/src/services/playlist.test.js` (`cd backend && npm test`).
+
 ## API (resumo)
 
 Base: `/api`. Tudo exige JWT, exceto health check e as rotas de

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { localClient } from "@/API/localClient";
@@ -17,8 +17,31 @@ import {
 const CACHE_KEY = "publibus_player_cache";
 const pill = "bg-black/40 backdrop-blur-md border border-white/10 text-white";
 
-function getActiveAds(campaigns) {
-  const today = new Date().toISOString().slice(0, 10);
+function parseMinutes(value) {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value || "");
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+}
+
+// Mesma regra da playlist da API: sem janela toca o dia todo, janela que
+// cruza a meia-noite pertence ao dia em que abriu e o fim é exclusivo.
+function withinWindow(campaign, now) {
+  const start = parseMinutes(campaign.display_start_time);
+  const end = parseMinutes(campaign.display_end_time);
+  if (start === null || end === null || start === end) return start === null;
+  const days = campaign.display_weekdays || [];
+  const opensOn = (weekday) => !days.length || days.includes(weekday);
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  const weekday = now.getDay();
+  if (start < end) {
+    return opensOn(weekday) && minutes >= start && minutes < end;
+  }
+  if (minutes >= start) return opensOn(weekday);
+  if (minutes < end) return opensOn((weekday + 6) % 7);
+  return false;
+}
+
+function getActiveAds(campaigns, now = new Date()) {
+  const today = now.toISOString().slice(0, 10);
   return campaigns
     .filter(
       (c) =>
@@ -28,14 +51,15 @@ function getActiveAds(campaigns) {
     )
     .filter(
       (c) =>
-        (!c.start_date || c.start_date <= today) &&
-        (!c.end_date || c.end_date >= today),
+        (!c.start_date || c.start_date.slice(0, 10) <= today) &&
+        (!c.end_date || c.end_date.slice(0, 10) >= today),
     )
+    .filter((c) => withinWindow(c, now))
     .sort((a, b) => (a.display_order || 0) - (b.display_order || 0));
 }
 
 export default function Player() {
-  const [ads, setAds] = useState([]);
+  const [campaigns, setCampaigns] = useState([]);
   const [index, setIndex] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [online, setOnline] = useState(navigator.onLine);
@@ -45,6 +69,13 @@ export default function Player() {
   const [blobUrls, setBlobUrls] = useState({});
   const videoRef = useRef(null);
   const hideTimer = useRef(null);
+
+  // Reavalia a janela a cada minuto do relógio da tela.
+  const minuteKey = Math.floor(clock.getTime() / 60000);
+  const ads = useMemo(
+    () => getActiveAds(campaigns, new Date(minuteKey * 60000)),
+    [campaigns, minuteKey],
+  );
 
   const resolveBlob = useCallback(async (url) => {
     try {
@@ -63,7 +94,7 @@ export default function Player() {
       if (cached) {
         try {
           const data = JSON.parse(cached);
-          setAds(data.ads || []);
+          setCampaigns(data.campaigns || data.ads || []);
         } catch {
           /* ignore */
         }
@@ -72,13 +103,15 @@ export default function Player() {
     }
     setSyncing(true);
     try {
-      const campaigns = await localClient.entities.Campaign.list();
-      const active = getActiveAds(campaigns);
-      setAds(active);
+      const list = await localClient.entities.Campaign.list();
+      setCampaigns(list);
+      // Cache guarda as campanhas, não só as do horário atual: assim uma
+      // janela que abre depois entra sozinha, mesmo sem rede.
       localStorage.setItem(
         CACHE_KEY,
-        JSON.stringify({ ads: active, syncedAt: new Date().toISOString() }),
+        JSON.stringify({ campaigns: list, syncedAt: new Date().toISOString() }),
       );
+      const active = getActiveAds(list);
       try {
         const cache = await caches.open("publibus-media");
         await Promise.all(
