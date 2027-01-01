@@ -1,5 +1,6 @@
 import { prisma } from "../utils/prisma.js";
-import { NotFoundError } from "../utils/AppError.js";
+import { NotFoundError, AppError } from "../utils/AppError.js";
+import { summarizeProofOfPlay, proofOfPlayCsv } from "./proofOfPlay.js";
 
 export function scopeByUser(user) {
   return user.role === "ADVERTISER"
@@ -147,5 +148,67 @@ export async function getAdvertiserReport(id, user) {
       0,
     ),
     campaigns,
+  };
+}
+
+const PROOF_LIMIT = 10000;
+
+/**
+ * Prova de exibição: impressões registradas com campanha, tablet, ônibus e
+ * linha, resumidas por dia, linha, ônibus, tablet e campanha. Anunciante
+ * só enxerga as próprias campanhas. format csv devolve o arquivo.
+ */
+export async function getProofOfPlay(user, { campaignId, startDate, endDate, format } = {}) {
+  const where = {
+    ...(user.role === "ADVERTISER"
+      ? { campaign: { advertiserId: user.advertiser?.id || "__none__" } }
+      : {}),
+    ...(campaignId ? { campaignId } : {}),
+    ...(startDate || endDate
+      ? {
+          startedAt: {
+            ...(startDate ? { gte: new Date(startDate) } : {}),
+            ...(endDate ? { lte: new Date(endDate) } : {}),
+          },
+        }
+      : {}),
+  };
+  if (
+    (startDate && Number.isNaN(new Date(startDate).getTime())) ||
+    (endDate && Number.isNaN(new Date(endDate).getTime()))
+  ) {
+    throw new AppError("Período da prova precisa ter datas válidas", 422);
+  }
+
+  const rows = await prisma.impression.findMany({
+    where,
+    include: {
+      campaign: { select: { id: true, name: true } },
+      tablet: {
+        select: {
+          id: true,
+          code: true,
+          bus: { select: { id: true, code: true, line: true } },
+        },
+      },
+    },
+    orderBy: { startedAt: "asc" },
+    take: PROOF_LIMIT + 1,
+  });
+  const truncated = rows.length > PROOF_LIMIT;
+  const items = truncated ? rows.slice(0, PROOF_LIMIT) : rows;
+
+  if (format === "csv") return { csv: proofOfPlayCsv(items), truncated };
+  return {
+    generatedAt: new Date().toISOString(),
+    truncated,
+    summary: summarizeProofOfPlay(items),
+    items: items.map((row) => ({
+      id: row.id,
+      startedAt: row.startedAt,
+      durationSeconds: row.durationSeconds,
+      campaign: row.campaign,
+      tablet: row.tablet,
+    })),
   };
 }

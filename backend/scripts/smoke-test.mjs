@@ -52,8 +52,8 @@ async function api(method, urlPath, { token, body, formData } = {}) {
     body: payload,
   });
   const ct = res.headers.get("content-type") || "";
-  const json = ct.includes("application/json") ? await res.json() : null;
-  return { status: res.status, body: json };
+  const parsed = ct.includes("application/json") ? await res.json() : await res.text();
+  return { status: res.status, body: parsed };
 }
 
 async function startEmbeddedPostgres() {
@@ -327,6 +327,55 @@ async function main() {
     body: { name: "Campanha Smoke Test Editada", budget: 2500 },
   });
   check("PUT /campaigns/:id → 200", campaignUpdated.status === 200 && campaignUpdated.body.data.name === "Campanha Smoke Test Editada");
+
+  // Playlist do tablet: campanha ativa e aprovada entra na ordem, janela
+  // de horário fora do momento tira, janela incompleta é recusada.
+  const playlistNow = await api("GET", `/tablets/${tabletId}/playlist`, { token: adminToken });
+  check(
+    "GET playlist do tablet traz a campanha aprovada",
+    playlistNow.status === 200 &&
+      playlistNow.body.data.items.some((i) => i.campaignId === campaignId && i.position >= 1),
+  );
+
+  const windowed = await api("PUT", `/campaigns/${campaignId}`, {
+    token: adminToken,
+    body: { displayStartTime: "07:00", displayEndTime: "09:00", displayWeekdays: [1, 2, 3, 4, 5] },
+  });
+  check("PUT janela de horário → 200", windowed.status === 200 && windowed.body.data.displayStartTime === "07:00");
+
+  // Próxima sexta dentro do período da campanha: 11:00 UTC são 08:00 em
+  // São Paulo, dentro da janela; 15:00 UTC são 12:00, fora dela.
+  const friday = new Date();
+  friday.setUTCDate(friday.getUTCDate() + ((5 - friday.getUTCDay() + 7) % 7 || 7));
+  const insideAt = new Date(friday);
+  insideAt.setUTCHours(11, 0, 0, 0);
+  const outsideAt = new Date(friday);
+  outsideAt.setUTCHours(15, 0, 0, 0);
+  const playlistInside = await api(
+    "GET",
+    `/tablets/${tabletId}/playlist?at=${encodeURIComponent(insideAt.toISOString())}`,
+    { token: adminToken },
+  );
+  check(
+    "Playlist dentro da janela (sexta 08:00 em São Paulo) inclui a campanha",
+    playlistInside.body.data.items.some((i) => i.campaignId === campaignId),
+  );
+
+  const playlistOutside = await api(
+    "GET",
+    `/tablets/${tabletId}/playlist?at=${encodeURIComponent(outsideAt.toISOString())}`,
+    { token: adminToken },
+  );
+  check(
+    "Playlist fora da janela (sexta 12:00) exclui a campanha",
+    !playlistOutside.body.data.items.some((i) => i.campaignId === campaignId),
+  );
+
+  const badWindow = await api("PUT", `/campaigns/${campaignId}`, {
+    token: adminToken,
+    body: { displayEndTime: null },
+  });
+  check("Janela incompleta → 422", badWindow.status === 422);
 // ------------------------------------------------------------------
   console.log("\n7) Impressões, métricas, dashboard e relatórios");
   const impression = await api("POST", "/impressions", {
@@ -337,6 +386,26 @@ async function main() {
 
   const tabletTouched = await api("GET", `/tablets/${tabletId}`, { token: adminToken });
   check("Tablet atualizado (lastSeenAt/ONLINE)", tabletTouched.body?.data?.lastSeenAt != null);
+
+  const proof = await api("GET", `/reports/proof-of-play?campaignId=${campaignId}`, { token: adminToken });
+  check(
+    "GET prova de exibição resume a impressão registrada",
+    proof.status === 200 && proof.body.data.summary.totalImpressions >= 1,
+  );
+
+  const proofCsv = await api("GET", `/reports/proof-of-play?campaignId=${campaignId}&format=csv`, { token: adminToken });
+  check(
+    "GET prova de exibição em CSV",
+    proofCsv.status === 200 && String(proofCsv.body).includes("data;horario;campanha"),
+  );
+
+  const operations = await api("GET", "/dashboard/operations", { token: adminToken });
+  check(
+    "GET painel de operação",
+    operations.status === 200 &&
+      operations.body.data.tablets.total >= 1 &&
+      typeof operations.body.data.pendingReviews === "number",
+  );
 
   const metrics = await api("GET", "/metrics", { token: adminToken });
   check(

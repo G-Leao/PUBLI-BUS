@@ -199,6 +199,9 @@ function campaignToFront(c) {
     status: toFrontStatus(c.status, CAMPAIGN_STATUS),
     display_order: 0,
     duration_seconds: c.durationSeconds ?? 10,
+    display_start_time: c.displayStartTime || "",
+    display_end_time: c.displayEndTime || "",
+    display_weekdays: c.displayWeekdays || [],
     created_date: c.createdAt,
     updated_date: c.updatedAt,
     buses: c.campaignBuses?.map((b) => b.bus) || [],
@@ -234,6 +237,9 @@ async function campaignToBackend(form) {
     endDate: form.end_date ? new Date(form.end_date).toISOString() : null,
     status: toBackStatus(form.status || "draft", CAMPAIGN_STATUS),
     durationSeconds: Number(form.duration_seconds ?? 10) || 0,
+    displayStartTime: form.display_start_time || null,
+    displayEndTime: form.display_end_time || null,
+    displayWeekdays: form.display_weekdays || [],
     budget: Number(form.budget ?? 0) || 0,
     busIds: form.bus_ids?.length ? form.bus_ids : undefined,
     spaceIds: form.space_ids?.length ? form.space_ids : undefined,
@@ -555,6 +561,10 @@ campaigns: {
       return tabletToFront(res.data);
     },
     remove: (id) => request(`/tablets/${id}`, { method: "DELETE" }),
+    playlist: (id, at) =>
+      request(`/tablets/${id}/playlist${at ? `?at=${encodeURIComponent(at)}` : ""}`).then(
+        (r) => r.data,
+      ),
   },
 
   impressions: {
@@ -571,6 +581,7 @@ campaigns: {
 
   dashboard: {
     get: () => request("/dashboard").then((r) => r.data),
+    operations: () => request("/dashboard/operations").then((r) => r.data),
   },
 
   reports: {
@@ -580,6 +591,8 @@ campaigns: {
       request(`/reports/campaigns/${id}`).then((r) => r.data),
     advertiserById: (id) =>
       request(`/reports/advertisers/${id}`).then((r) => r.data),
+    proofOfPlay: (query = "") =>
+      request(`/reports/proof-of-play${query}`).then((r) => r.data),
   },
 
   uploads: {
