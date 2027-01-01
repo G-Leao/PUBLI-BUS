@@ -191,6 +191,8 @@ function campaignToFront(c) {
       : "",
     media_url: media?.fileUrl || "",
     media_id: media?.id || null,
+    media_approval_status: media?.approvalStatus || null,
+    media_review_reason: media?.reviewReason || null,
     start_date: c.startDate || "",
     end_date: c.endDate || "",
     budget: c.budget != null ? Number(c.budget) : 0,
@@ -522,6 +524,13 @@ campaigns: {
         formData,
       }).then((r) => r.data),
     remove: (id) => request(`/media/${id}`, { method: "DELETE" }),
+    pendingReviews: () => listResource("/media/pending-reviews").then((r) => r),
+    review: (id, decision, reason) =>
+      request(`/media/${id}/review`, {
+        method: "PATCH",
+        body: { decision, ...(reason ? { reason } : {}) },
+      }).then((r) => r.data),
+    reviews: (id) => listResource(`/media/${id}/reviews`).then((r) => r),
   },
 
   tablets: {

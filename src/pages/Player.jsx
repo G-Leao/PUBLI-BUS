@@ -21,7 +21,10 @@ function getActiveAds(campaigns) {
   const today = new Date().toISOString().slice(0, 10);
   return campaigns
     .filter(
-      (c) => (c.status === "active" || c.status === "scheduled") && c.media_url,
+      (c) =>
+        (c.status === "active" || c.status === "scheduled") &&
+        c.media_url &&
+        c.media_approval_status === "APPROVED",
     )
     .filter(
       (c) =>
