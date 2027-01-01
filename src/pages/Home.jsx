@@ -43,6 +43,7 @@ export default function Home() {
   const [campaigns, setCampaigns] = useState([]);
   const [advertisers, setAdvertisers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [operations, setOperations] = useState(null);
 
   useEffect(() => {
     Promise.all([
@@ -56,6 +57,11 @@ export default function Home() {
         setAdvertisers(a);
       })
       .finally(() => setLoading(false));
+    // Painel de operação é do operador: anunciante recebe 403 e a seção some.
+    localClient.api.dashboard
+      .operations()
+      .then(setOperations)
+      .catch(() => setOperations(null));
   }, []);
 
   if (loading) return <Loading />;
@@ -214,6 +220,49 @@ export default function Home() {
           </div>
         </motion.div>
       </div>
+
+      {operations && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.18 }}
+          className="glass-card p-6"
+        >
+          <h3 className="font-semibold mb-1">Operação</h3>
+          <p className="text-sm text-muted-foreground mb-4">
+            {operations.tablets.online} online, {operations.tablets.offline}{" "}
+            offline pelo último contato, {operations.pendingReviews} artes
+            aguardando revisão e {operations.spaces.free} espaços livres
+            para vender.
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+            <div>
+              <p className="font-medium mb-2">Começam nos próximos 7 dias</p>
+              {operations.campaigns.startingNext7Days.length ? (
+                operations.campaigns.startingNext7Days.map((c) => (
+                  <p key={c.id} className="text-muted-foreground">
+                    {c.name} · {new Date(c.startDate).toLocaleDateString("pt-BR")}
+                  </p>
+                ))
+              ) : (
+                <p className="text-muted-foreground">Nenhuma campanha.</p>
+              )}
+            </div>
+            <div>
+              <p className="font-medium mb-2">Terminam nos próximos 7 dias</p>
+              {operations.campaigns.endingNext7Days.length ? (
+                operations.campaigns.endingNext7Days.map((c) => (
+                  <p key={c.id} className="text-muted-foreground">
+                    {c.name} · {new Date(c.endDate).toLocaleDateString("pt-BR")}
+                  </p>
+                ))
+              ) : (
+                <p className="text-muted-foreground">Nenhuma campanha.</p>
+              )}
+            </div>
+          </div>
+        </motion.div>
+      )}
 
       <motion.div
         initial={{ opacity: 0 }}

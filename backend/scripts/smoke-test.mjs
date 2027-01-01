@@ -52,8 +52,8 @@ async function api(method, urlPath, { token, body, formData } = {}) {
     body: payload,
   });
   const ct = res.headers.get("content-type") || "";
-  const json = ct.includes("application/json") ? await res.json() : null;
-  return { status: res.status, body: json };
+  const parsed = ct.includes("application/json") ? await res.json() : await res.text();
+  return { status: res.status, body: parsed };
 }
 
 async function startEmbeddedPostgres() {
@@ -386,6 +386,26 @@ async function main() {
 
   const tabletTouched = await api("GET", `/tablets/${tabletId}`, { token: adminToken });
   check("Tablet atualizado (lastSeenAt/ONLINE)", tabletTouched.body?.data?.lastSeenAt != null);
+
+  const proof = await api("GET", `/reports/proof-of-play?campaignId=${campaignId}`, { token: adminToken });
+  check(
+    "GET prova de exibição resume a impressão registrada",
+    proof.status === 200 && proof.body.data.summary.totalImpressions >= 1,
+  );
+
+  const proofCsv = await api("GET", `/reports/proof-of-play?campaignId=${campaignId}&format=csv`, { token: adminToken });
+  check(
+    "GET prova de exibição em CSV",
+    proofCsv.status === 200 && String(proofCsv.body).includes("data;horario;campanha"),
+  );
+
+  const operations = await api("GET", "/dashboard/operations", { token: adminToken });
+  check(
+    "GET painel de operação",
+    operations.status === 200 &&
+      operations.body.data.tablets.total >= 1 &&
+      typeof operations.body.data.pendingReviews === "number",
+  );
 
   const metrics = await api("GET", "/metrics", { token: adminToken });
   check(

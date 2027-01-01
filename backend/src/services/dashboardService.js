@@ -1,4 +1,5 @@
 import { prisma } from "../utils/prisma.js";
+import { summarizeOperations } from "./proofOfPlay.js";
 
 /**
  * Totais do dashboard calculados diretamente do banco.
@@ -41,4 +42,27 @@ export async function getDashboard(user) {
     totalImpressions,
     revenue: Number(revenueAgg._sum.budget || 0),
   };
+}
+
+/**
+ * Painel de operação do operador: tablets pelo último contato, campanhas
+ * que começam e terminam nos próximos 7 dias, espaços livres para vender
+ * e artes aguardando revisão.
+ */
+export async function getOperationsPanel() {
+  const [tablets, campaigns, spaces, pendingReviews] = await Promise.all([
+    prisma.tablet.findMany({
+      include: { bus: { select: { id: true, code: true, line: true } } },
+      orderBy: { code: "asc" },
+    }),
+    prisma.campaign.findMany({
+      where: { status: { in: ["SCHEDULED", "ACTIVE", "PAUSED"] } },
+      select: { id: true, name: true, status: true, startDate: true, endDate: true },
+    }),
+    prisma.advertisingSpace.findMany({
+      include: { bus: { select: { id: true, code: true, line: true } } },
+    }),
+    prisma.media.count({ where: { approvalStatus: "PENDING" } }),
+  ]);
+  return summarizeOperations({ tablets, campaigns, spaces, pendingReviews });
 }

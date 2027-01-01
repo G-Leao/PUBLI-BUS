@@ -581,6 +581,7 @@ campaigns: {
 
   dashboard: {
     get: () => request("/dashboard").then((r) => r.data),
+    operations: () => request("/dashboard/operations").then((r) => r.data),
   },
 
   reports: {
@@ -590,6 +591,8 @@ campaigns: {
       request(`/reports/campaigns/${id}`).then((r) => r.data),
     advertiserById: (id) =>
       request(`/reports/advertisers/${id}`).then((r) => r.data),
+    proofOfPlay: (query = "") =>
+      request(`/reports/proof-of-play${query}`).then((r) => r.data),
   },
 
   uploads: {

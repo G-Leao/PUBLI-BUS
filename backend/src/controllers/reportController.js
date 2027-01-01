@@ -18,6 +18,24 @@ export const campaignDetail = asyncHandler(async (req, res) => {
   ok(res, data);
 });
 
+export const proofOfPlay = asyncHandler(async (req, res) => {
+  const data = await service.getProofOfPlay(req.user, {
+    campaignId: req.query.campaignId,
+    startDate: req.query.startDate,
+    endDate: req.query.endDate,
+    format: req.query.format,
+  });
+  if (data.csv) {
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader(
+      "Content-Disposition",
+      'attachment; filename="prova-de-exibicao.csv"',
+    );
+    return res.send(data.csv);
+  }
+  return ok(res, data);
+});
+
 export const advertiserReport = asyncHandler(async (req, res) => {
   const data = await service.getAdvertiserReport(req.params.id, req.user);
   ok(res, data);

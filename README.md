@@ -428,6 +428,28 @@ entrar no ar:
 As regras ficam em `backend/src/services/playlist.js`, com testes em
 `backend/src/services/playlist.test.js` (`cd backend && npm test`).
 
+## Prova de exibição e painel de operação
+
+A prova que o anúncio rodou sai das impressões registradas:
+
+- `GET /api/reports/proof-of-play` devolve cada exibição com campanha,
+  tablet, ônibus, linha, horário e duração, resumida por dia, linha,
+  ônibus, tablet e campanha no fuso America/Sao_Paulo. Aceita
+  `campaignId`, `startDate` e `endDate`. Anunciante só enxerga as
+  próprias campanhas.
+- Com `format=csv`, a mesma prova baixa em CSV com ponto e vírgula,
+  horário local e célula protegida para não virar fórmula na planilha.
+  A exportação tem teto de 10000 exibições e avisa quando corta.
+- `GET /api/dashboard/operations`, só operador e administrador, mostra
+  tablets online, offline e em manutenção pelo último contato (sem
+  contato há mais de 15 minutos conta como offline), campanhas que
+  começam e terminam nos próximos 7 dias, espaços livres para vender e
+  artes aguardando revisão. A tela inicial mostra esse painel para quem
+  opera.
+
+As regras ficam em `backend/src/services/proofOfPlay.js`, com testes em
+`backend/src/services/proofOfPlay.test.js` (`cd backend && npm test`).
+
 ## API (resumo)
 
 Base: `/api`. Tudo exige JWT, exceto health check e as rotas de
