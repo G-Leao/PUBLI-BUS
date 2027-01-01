@@ -340,6 +340,7 @@ erro se algo obrigatório estiver faltando ou inválido.
 | `npm run prisma:studio`   | Interface visual do banco                              |
 | `npm run seed`            | Popula dados de desenvolvimento                        |
 | `npm run test:smoke`      | Testes automatizados da API (ver abaixo)               |
+| `npm test`                | Testes das regras de disponibilidade de espaços        |
 
 ## Testes
 
@@ -356,6 +357,25 @@ transição de status ocupando o espaço, impressões e métricas, dashboard
 escopado por anunciante, isolamento entre anunciantes, upload válido e
 inválido, e o ciclo completo de recuperação de senha (token de uso único,
 expirado e inválido).
+
+## Disponibilidade de espaços
+
+Comecei a reformulação do PUBLI-BUS pela operação de mídia embarcada. Nesta
+primeira fase, cada espaço publicitário tem calendário de disponibilidade e
+bloqueio de conflito de reserva:
+
+- Campanha agendada, ativa ou pausada reserva o espaço no período dela.
+  Outra campanha no mesmo espaço e período cruzado recebe erro 409 com o
+  nome do espaço e da campanha que já ocupa.
+- Rascunho, campanha encerrada e cancelada não bloqueiam o espaço.
+- Espaço ou ônibus em manutenção não aceita reserva.
+- Reserva exige data de início e de fim, com fim a partir do início.
+- `GET /api/advertising-spaces/:id/availability?from=2027-02-01&to=2027-02-28`
+  devolve as reservas e o calendário dia a dia: livre, reservado, ocupado
+  ou manutenção. Sem `from` e `to`, mostra os próximos 30 dias.
+
+As regras ficam em `backend/src/services/availability.js`, com testes em
+`backend/src/services/availability.test.js` (`cd backend && npm test`).
 
 ## API (resumo)
 

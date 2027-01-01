@@ -1,5 +1,75 @@
 import { prisma } from "../utils/prisma.js";
-import { NotFoundError, AppError } from "../utils/AppError.js";
+import { NotFoundError, AppError, ConflictError } from "../utils/AppError.js";
+import {
+  BLOCKING_CAMPAIGN_STATUSES,
+  isBlockingStatus,
+  validatePeriod,
+  findConflicts,
+} from "./availability.js";
+
+/**
+ * Bloqueio de conflito de reserva: campanha agendada, ativa ou pausada não
+ * pode dividir o mesmo espaço com outra campanha no mesmo período, e espaço
+ * em manutenção não aceita reserva.
+ */
+export async function assertNoSpaceConflict(
+  db,
+  { spaceIds, startDate, endDate, status, excludeCampaignId = null },
+) {
+  if (!spaceIds?.length || !isBlockingStatus(status)) return;
+  let period;
+  try {
+    period = validatePeriod(startDate, endDate);
+  } catch (error) {
+    throw new AppError(error.message, 422);
+  }
+
+  const spaces = await db.advertisingSpace.findMany({
+    where: { id: { in: spaceIds } },
+    include: { bus: true },
+  });
+  if (spaces.length !== new Set(spaceIds).size) {
+    throw new NotFoundError("Espaço publicitário não encontrado");
+  }
+  for (const space of spaces) {
+    if (space.status === "MAINTENANCE" || space.bus?.status === "MAINTENANCE") {
+      throw new ConflictError(`Espaço ${space.name} está em manutenção e não aceita reserva`);
+    }
+  }
+
+  const links = await db.campaignSpace.findMany({
+    where: {
+      advertisingSpaceId: { in: spaceIds },
+      campaign: { status: { in: BLOCKING_CAMPAIGN_STATUSES } },
+    },
+    include: { campaign: true, advertisingSpace: true },
+  });
+  const bySpace = new Map();
+  for (const link of links) {
+    const list = bySpace.get(link.advertisingSpaceId) || [];
+    list.push({
+      campaignId: link.campaign.id,
+      campaignName: link.campaign.name,
+      status: link.campaign.status,
+      startDate: link.campaign.startDate,
+      endDate: link.campaign.endDate,
+      spaceName: link.advertisingSpace.name,
+    });
+    bySpace.set(link.advertisingSpaceId, list);
+  }
+  for (const reservations of bySpace.values()) {
+    const [conflict] = findConflicts(reservations, {
+      startDate: period.start,
+      endDate: period.end,
+      excludeCampaignId,
+    });
+    if (conflict) {
+      throw new ConflictError(
+        `Espaço ${conflict.spaceName} já está reservado para a campanha ${conflict.campaignName} neste período`,
+      );
+    }
+  }
+}
 
 const CAMPAIGN_INCLUDE = {
   advertiser: {
@@ -88,6 +158,12 @@ export async function createCampaign(data, user) {
   } = payload;
 
   const campaign = await prisma.$transaction(async (tx) => {
+    await assertNoSpaceConflict(tx, {
+      spaceIds,
+      startDate: rest.startDate,
+      endDate: rest.endDate,
+      status: rest.status ?? "DRAFT",
+    });
     const created = await tx.campaign.create({
       data: {
         ...rest,
@@ -145,6 +221,13 @@ export async function updateCampaign(id, data, user) {
   } = payload;
 
   const updated = await prisma.$transaction(async (tx) => {
+    await assertNoSpaceConflict(tx, {
+      spaceIds: spaceIds ?? campaign.campaignSpaces.map((s) => s.advertisingSpaceId),
+      startDate: rest.startDate !== undefined ? rest.startDate : campaign.startDate,
+      endDate: rest.endDate !== undefined ? rest.endDate : campaign.endDate,
+      status: rest.status ?? campaign.status,
+      excludeCampaignId: id,
+    });
     const result = await tx.campaign.update({
       where: { id },
       data: {
@@ -226,6 +309,14 @@ export async function updateCampaignStatus(id, status, user) {
       409,
     );
   }
+
+  await assertNoSpaceConflict(prisma, {
+    spaceIds: campaign.campaignSpaces.map((s) => s.advertisingSpaceId),
+    startDate: campaign.startDate,
+    endDate: campaign.endDate,
+    status,
+    excludeCampaignId: id,
+  });
 
   await prisma.$transaction(async (tx) => {
     await tx.campaign.update({ where: { id }, data: { status } });

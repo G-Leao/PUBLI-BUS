@@ -13,7 +13,8 @@
     "seed": "node prisma/seed.js",
     "db:dev": "node scripts/dev-db.mjs",
     "db:dev:init": "node scripts/dev-db.mjs --init",
-    "test:smoke": "node scripts/smoke-test.mjs"
+    "test:smoke": "node scripts/smoke-test.mjs",
+    "test": "node --test src/services/availability.test.js"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",
