@@ -17,6 +17,7 @@ const baseSchema = {
 };
 
 router.get("/", ctrl.list);
+router.get("/:id/availability", ctrl.availability);
 router.get("/:id", ctrl.getOne);
 router.post("/", validate(z.object(baseSchema)), ctrl.create);
 router.put("/:id", validate(z.object({ ...baseSchema, name: baseSchema.name.optional() })), ctrl.update);

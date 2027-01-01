@@ -21,6 +21,10 @@ export const getOne = asyncHandler(async (req, res) => {
   ok(res, await service.getSpaceById(req.params.id));
 });
 
+export const availability = asyncHandler(async (req, res) => {
+  ok(res, await service.getSpaceAvailability(req.params.id, { from: req.query.from, to: req.query.to }));
+});
+
 export const create = asyncHandler(async (req, res) => {
   created(res, await service.createSpace(req.body));
 });
