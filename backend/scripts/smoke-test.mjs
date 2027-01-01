@@ -262,6 +262,55 @@ async function main() {
       campaign.body?.data?.media?.length === 1,
   );
 
+  const blockedPatch = await api("PATCH", `/campaigns/${campaignId}/status`, {
+    token: adminToken,
+    body: { status: "ACTIVE" },
+  });
+  check(
+    "Ativar sem arte aprovada → 409",
+    blockedPatch.status === 409,
+  );
+
+  const mediaId = campaign.body.data.media[0].id;
+  check(
+    "Arte nova nasce pendente",
+    campaign.body.data.media[0].approvalStatus === "PENDING",
+  );
+
+  const noReason = await api("PATCH", `/media/${mediaId}/review`, {
+    token: adminToken,
+    body: { decision: "CHANGES_REQUESTED" },
+  });
+  check("Pedir ajuste sem motivo → 422", noReason.status === 422);
+
+  const changes = await api("PATCH", `/media/${mediaId}/review`, {
+    token: adminToken,
+    body: { decision: "CHANGES_REQUESTED", reason: "Aumentar o telefone" },
+  });
+  check(
+    "Pedir ajuste com motivo → 200",
+    changes.status === 200 &&
+      changes.body.data.approvalStatus === "CHANGES_REQUESTED" &&
+      changes.body.data.reviewReason === "Aumentar o telefone",
+  );
+
+  const approved = await api("PATCH", `/media/${mediaId}/review`, {
+    token: adminToken,
+    body: { decision: "APPROVED" },
+  });
+  check(
+    "Aprovar arte → 200",
+    approved.status === 200 && approved.body.data.approvalStatus === "APPROVED",
+  );
+
+  const history = await api("GET", `/media/${mediaId}/reviews`, {
+    token: adminToken,
+  });
+  check(
+    "Histórico da arte tem envio, ajuste e aprovação",
+    history.status === 200 && history.body.data.length === 3,
+  );
+
   const statusPatch = await api("PATCH", `/campaigns/${campaignId}/status`, {
     token: adminToken,
     body: { status: "ACTIVE" },
