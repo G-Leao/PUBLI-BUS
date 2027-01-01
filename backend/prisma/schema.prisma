@@ -51,6 +51,20 @@ enum TabletStatus {
   MAINTENANCE
 }
 
+enum MediaApprovalStatus {
+  PENDING
+  APPROVED
+  CHANGES_REQUESTED
+  REJECTED
+}
+
+enum MediaReviewDecision {
+  SUBMITTED
+  APPROVED
+  CHANGES_REQUESTED
+  REJECTED
+}
+
 model User {
   id              String        @id @default(uuid())
   name            String
@@ -63,8 +77,10 @@ model User {
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
-  advertiser Advertiser?
-  authCodes  AuthCode[]
+  advertiser    Advertiser?
+  authCodes     AuthCode[]
+  reviewedMedia Media[]       @relation("MediaReviewer")
+  mediaReviews  MediaReview[]
 }
 
 model AuthCode {
@@ -179,16 +195,38 @@ model CampaignSpace {
 }
 
 model Media {
-  id             String   @id @default(uuid())
-  campaignId     String
-  fileName       String
-  fileUrl        String
-  fileType       String
-  fileSize       Int
+  id              String              @id @default(uuid())
+  campaignId      String
+  fileName        String
+  fileUrl         String
+  fileType        String
+  fileSize        Int
   durationSeconds Int?
-  createdAt      DateTime @default(now())
+  approvalStatus  MediaApprovalStatus @default(PENDING)
+  reviewReason    String?
+  reviewedAt      DateTime?
+  reviewedById    String?
+  createdAt       DateTime            @default(now())
 
-  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  campaign   Campaign      @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  reviewedBy User?         @relation("MediaReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviews    MediaReview[]
+
+  @@index([approvalStatus])
+}
+
+model MediaReview {
+  id         String              @id @default(uuid())
+  mediaId    String
+  reviewerId String?
+  decision   MediaReviewDecision
+  reason     String?
+  createdAt  DateTime            @default(now())
+
+  media    Media @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  reviewer User? @relation(fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@index([mediaId, createdAt])
 }
 
 model Tablet {
