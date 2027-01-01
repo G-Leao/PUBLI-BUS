@@ -7,6 +7,7 @@ import {
   findConflicts,
 } from "./availability.js";
 import { assertApprovedArt } from "./mediaApproval.js";
+import { normalizeDisplayWindow } from "./playlist.js";
 
 /**
  * Nada entra no ônibus sem aprovação: agendar ou ativar exige pelo menos uma
@@ -112,6 +113,39 @@ function normalize(payload) {
   };
 }
 
+/**
+ * Janela de horário da playlist: início e fim juntos em HH:MM, dias de
+ * 0 a 6. Na edição, campo ausente mantém o valor atual da campanha.
+ */
+function normalizeWindowFields(rest, current = {}) {
+  const touchesWindow =
+    rest.displayStartTime !== undefined ||
+    rest.displayEndTime !== undefined ||
+    rest.displayWeekdays !== undefined;
+  if (!touchesWindow) return rest;
+  try {
+    return {
+      ...rest,
+      ...normalizeDisplayWindow({
+        displayStartTime:
+          rest.displayStartTime !== undefined
+            ? rest.displayStartTime
+            : current.displayStartTime,
+        displayEndTime:
+          rest.displayEndTime !== undefined
+            ? rest.displayEndTime
+            : current.displayEndTime,
+        displayWeekdays:
+          rest.displayWeekdays !== undefined
+            ? rest.displayWeekdays
+            : current.displayWeekdays,
+      }),
+    };
+  } catch (error) {
+    throw new AppError(error.message, 422);
+  }
+}
+
 /** Escopo/Autorização: ADVERTISER só acessa as próprias campanhas. */
 export function assertCampaignAccess(campaign, user, { action = "acessar" } = {}) {
   if (user.role === "ADVERTISER" && campaign.advertiserId !== user.advertiser?.id) {
@@ -177,20 +211,22 @@ export async function createCampaign(data, user) {
     ...rest
   } = payload;
 
+  const windowed = normalizeWindowFields(rest);
+
   const campaign = await prisma.$transaction(async (tx) => {
-    await assertArtApprovedFor(tx, null, rest.status ?? "DRAFT");
+    await assertArtApprovedFor(tx, null, windowed.status ?? "DRAFT");
     await assertNoSpaceConflict(tx, {
       spaceIds,
-      startDate: rest.startDate,
-      endDate: rest.endDate,
-      status: rest.status ?? "DRAFT",
+      startDate: windowed.startDate,
+      endDate: windowed.endDate,
+      status: windowed.status ?? "DRAFT",
     });
     const created = await tx.campaign.create({
       data: {
-        ...rest,
+        ...windowed,
         advertiserId,
-        budget: rest.budget ?? "0",
-        durationSeconds: Number(rest.durationSeconds ?? 0) || 0,
+        budget: windowed.budget ?? "0",
+        durationSeconds: Number(windowed.durationSeconds ?? 0) || 0,
         ...(busIds?.length
           ? {
               campaignBuses: {
@@ -245,20 +281,22 @@ export async function updateCampaign(id, data, user) {
     ...rest
   } = payload;
 
+  const windowed = normalizeWindowFields(rest, campaign);
+
   const updated = await prisma.$transaction(async (tx) => {
     await assertNoSpaceConflict(tx, {
       spaceIds: spaceIds ?? campaign.campaignSpaces.map((s) => s.advertisingSpaceId),
-      startDate: rest.startDate !== undefined ? rest.startDate : campaign.startDate,
-      endDate: rest.endDate !== undefined ? rest.endDate : campaign.endDate,
-      status: rest.status ?? campaign.status,
+      startDate: windowed.startDate !== undefined ? windowed.startDate : campaign.startDate,
+      endDate: windowed.endDate !== undefined ? windowed.endDate : campaign.endDate,
+      status: windowed.status ?? campaign.status,
       excludeCampaignId: id,
     });
     const result = await tx.campaign.update({
       where: { id },
       data: {
-        ...rest,
+        ...windowed,
         ...(advertiserId && user.role !== "ADVERTISER" ? { advertiserId } : {}),
-        ...(rest.budget !== undefined ? { budget: rest.budget } : {}),
+        ...(windowed.budget !== undefined ? { budget: windowed.budget } : {}),
       },
     });
 
@@ -330,7 +368,7 @@ export async function updateCampaign(id, data, user) {
       }
     }
 
-    await assertArtApprovedFor(tx, id, rest.status ?? campaign.status);
+    await assertArtApprovedFor(tx, id, windowed.status ?? campaign.status);
 
     return result;
   });

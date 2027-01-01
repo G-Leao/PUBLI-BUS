@@ -20,6 +20,10 @@ export const getOne = asyncHandler(async (req, res) => {
   ok(res, await service.getTabletById(req.params.id));
 });
 
+export const playlist = asyncHandler(async (req, res) => {
+  ok(res, await service.getTabletPlaylist(req.params.id, req.query.at));
+});
+
 export const create = asyncHandler(async (req, res) => {
   created(res, await service.createTablet(req.body));
 });

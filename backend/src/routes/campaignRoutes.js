@@ -21,6 +21,19 @@ const createSchema = z.object({
     .enum(["DRAFT", "SCHEDULED", "ACTIVE", "PAUSED", "FINISHED", "CANCELLED"])
     .optional(),
   durationSeconds: z.coerce.number().int().nonnegative().optional(),
+  displayStartTime: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Janela precisa estar no formato HH:MM")
+    .optional()
+    .nullable(),
+  displayEndTime: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Janela precisa estar no formato HH:MM")
+    .optional()
+    .nullable(),
+  displayWeekdays: z
+    .array(z.number().int().min(0).max(6))
+    .optional(),
   busIds: relSchema,
   spaceIds: relSchema,
   mediaUrl: z.string().url().optional().nullable(),

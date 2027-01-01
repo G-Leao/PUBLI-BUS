@@ -14,7 +14,7 @@
     "db:dev": "node scripts/dev-db.mjs",
     "db:dev:init": "node scripts/dev-db.mjs --init",
     "test:smoke": "node scripts/smoke-test.mjs",
-    "test": "node --test src/services/availability.test.js src/services/mediaApproval.test.js"
+    "test": "node --test src/services/availability.test.js src/services/mediaApproval.test.js src/services/playlist.test.js"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",

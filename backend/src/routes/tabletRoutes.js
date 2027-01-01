@@ -14,6 +14,7 @@ const baseSchema = {
 };
 
 router.get("/", ctrl.list);
+router.get("/:id/playlist", ctrl.playlist);
 router.get("/:id", ctrl.getOne);
 router.post("/", validate(z.object(baseSchema)), ctrl.create);
 router.put(

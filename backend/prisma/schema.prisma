@@ -162,6 +162,9 @@ model Campaign {
   budget          Decimal       @db.Decimal(12, 2) @default(0)
   status          CampaignStatus @default(DRAFT)
   durationSeconds Int           @default(0)
+  displayStartTime String?
+  displayEndTime   String?
+  displayWeekdays  Int[]         @default([])
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
