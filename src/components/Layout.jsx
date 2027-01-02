@@ -30,6 +30,7 @@ const navItems = [
 ];
 
 function SidebarContent({ onNavigate }) {
+  const { user } = useAuth();
   return (
     <div className="flex flex-col h-full">
       <div className="flex items-center gap-2.5 px-5 h-16 border-b border-black/5 dark:border-white/10">
@@ -66,8 +67,8 @@ function SidebarContent({ onNavigate }) {
       </nav>
       <div className="p-3 border-t border-black/5 dark:border-white/10">
         <div className="glass rounded-xl p-3 text-xs text-muted-foreground">
-          <p className="font-medium text-foreground mb-0.5">Plano Enterprise</p>
-          <p>Suporte e manutenção inclusos</p>
+          <p className="font-medium text-foreground mb-0.5">Plano {user?.plan || "FREE"}</p>
+          <p>Gestão de mídia embarcada</p>
         </div>
       </div>
     </div>

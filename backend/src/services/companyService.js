@@ -1,4 +1,5 @@
 import { prisma } from "../utils/prisma.js";
+import { paginationArgs } from "../utils/pagination.js";
 import { NotFoundError } from "../utils/AppError.js";
 
 export function serializeCompany(company) {
@@ -24,8 +25,7 @@ export async function listCompanies({ page = 1, limit = 50, search, user }) {
       where,
       include: { _count: { select: { advertisers: true } } },
       orderBy: { createdAt: "desc" },
-      skip: (page - 1) * limit,
-      take: limit,
+      ...paginationArgs(page, limit),
     }),
     prisma.company.count({ where }),
   ]);

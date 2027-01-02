@@ -34,3 +34,13 @@ export const otpLimiter = rateLimit({
     message: "Muitas tentativas de verificação. Tente novamente em 15 minutos.",
   },
 });
+export const uploadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Muitos envios de arquivo. Tente novamente em 15 minutos.",
+  },
+});

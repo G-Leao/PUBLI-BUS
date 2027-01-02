@@ -7,7 +7,7 @@ export const config = {
     url: process.env.DATABASE_URL,
   },
   jwt: {
-    secret: process.env.JWT_SECRET || 'change-this-secret',
+    secret: process.env.JWT_SECRET,
     expiresIn: '7d',
   },
   server: {

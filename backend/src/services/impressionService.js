@@ -1,4 +1,5 @@
 import { prisma } from "../utils/prisma.js";
+import { paginationArgs } from "../utils/pagination.js";
 import { NotFoundError, AppError } from "../utils/AppError.js";
 import { getCampaignById } from "./campaignService.js";
 import { touchTablet } from "./tabletService.js";
@@ -9,6 +10,10 @@ export async function createImpression({ campaignId, tabletId, durationSeconds =
   if (campaign.status !== "ACTIVE" && campaign.status !== "SCHEDULED") {
     throw new AppError("A campanha não está exibindo publicidade", 409);
   }
+  const approved = await prisma.media.count({
+    where: { campaignId, approvalStatus: "APPROVED" },
+  });
+  if (!approved) throw new AppError("Campanha sem arte aprovada não gera prova de exibição", 409);
   const tablet = await prisma.tablet.findUnique({ where: { id: tabletId } });
   if (!tablet) throw new NotFoundError("Tablet não encontrado");
 
@@ -44,8 +49,7 @@ export async function listImpressions({ page = 1, limit = 100, campaignId, table
       where,
       include: { campaign: true, tablet: { include: { bus: true } } },
       orderBy: { startedAt: "desc" },
-      skip: (page - 1) * limit,
-      take: limit,
+      ...paginationArgs(page, limit),
     }),
     prisma.impression.count({ where }),
   ]);

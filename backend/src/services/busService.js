@@ -1,4 +1,5 @@
 import { prisma } from "../utils/prisma.js";
+import { paginationArgs } from "../utils/pagination.js";
 import { NotFoundError } from "../utils/AppError.js";
 
 const BUS_INCLUDE = {
@@ -20,8 +21,7 @@ export async function listBuses({ page = 1, limit = 100, search, status }) {
       where,
       include: BUS_INCLUDE,
       orderBy: { createdAt: "desc" },
-      skip: (page - 1) * limit,
-      take: limit,
+      ...paginationArgs(page, limit),
     }),
     prisma.bus.count({ where }),
   ]);

@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/use-toast";
 import { Save, Wrench, ShieldCheck } from "lucide-react";
+import { useAuth } from "@/lib/AuthContext";
 
 const features = [
   { key: "includes_license", label: "Licença de uso" },
@@ -32,6 +33,7 @@ const defaults = {
 };
 
 export default function Settings() {
+  const { user } = useAuth();
   const [config, setConfig] = useState(null);
   const [id, setId] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -49,6 +51,9 @@ export default function Settings() {
       .finally(() => setLoading(false));
   }, []);
 
+  if (user && !["ADMIN", "OPERATOR"].includes(user.role)) {
+    return <div className="glass-card p-6 text-sm text-muted-foreground">Configurações de manutenção são restritas ao operador da plataforma.</div>;
+  }
   if (loading || !config) return <Loading />;
   const upd = (patch) => setConfig((c) => ({ ...c, ...patch }));
 
@@ -72,7 +77,7 @@ export default function Settings() {
     <div>
       <PageHeader
         title="Configurações"
-        description="Defina o plano de manutenção e o limite de substituições de tablets."
+        description="Referência interna de manutenção salva neste navegador. Não gera cobrança automática."
         action={
           <Button onClick={save} disabled={saving} className="gap-2">
             <Save className="h-4 w-4" />

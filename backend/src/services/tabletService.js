@@ -1,4 +1,5 @@
 import { prisma } from "../utils/prisma.js";
+import { paginationArgs } from "../utils/pagination.js";
 import { NotFoundError, AppError } from "../utils/AppError.js";
 import { buildPlaylist, PLAYLIST_TIME_ZONE } from "./playlist.js";
 
@@ -22,8 +23,7 @@ export async function listTablets({ page = 1, limit = 100, status, search }) {
       where,
       include: TABLET_INCLUDE,
       orderBy: { createdAt: "desc" },
-      skip: (page - 1) * limit,
-      take: limit,
+      ...paginationArgs(page, limit),
     }),
     prisma.tablet.count({ where }),
   ]);

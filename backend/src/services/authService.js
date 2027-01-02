@@ -14,7 +14,9 @@ import { toSafeUser } from "../utils/serialize.js";
 import { env, isAuthDevMode } from "../config/env.js";
 import { emailService } from "./emailService.js";
 
-const SALT_ROUNDS = 10;
+const SALT_ROUNDS = 12;
+// Hash descartável só para igualar o tempo de login de e-mail inexistente.
+const DUMMY_HASH = bcrypt.hashSync("tempo-constante-sem-uso", SALT_ROUNDS);
 const MAX_OTP_ATTEMPTS = 5;
 const EMAIL_OTP_TTL_MS = 10 * 60 * 1000;
 const PASSWORD_RESET_TTL_MS = 15 * 60 * 1000;
@@ -133,7 +135,9 @@ export async function loginUser({ email, password }) {
     where: { email: normalizedEmail },
     include: { advertiser: { include: { company: true } } },
   });
-  if (!user || !comparePassword(password, user.passwordHash)) {
+  // Compara mesmo sem usuário para não vazar existência pelo tempo de resposta.
+  const passwordOk = comparePassword(password, user?.passwordHash || DUMMY_HASH);
+  if (!user || !passwordOk) {
     throw new UnauthorizedError("E-mail ou senha inválidos");
   }
   if (!user.emailVerifiedAt) {
@@ -202,6 +206,7 @@ export async function requestPasswordReset({ email }) {
   });
   if (!user) return {}; // nunca confirma existência de e-mail
 
+  await prisma.authCode.deleteMany({ where: { expiresAt: { lt: new Date() } } }).catch(() => {});
   const rawToken = randomTokenHex();
   await prisma.authCode.deleteMany({
     where: { userId: user.id, purpose: "PASSWORD_RESET" },
@@ -248,7 +253,10 @@ export async function resetUserPassword({ resetToken, newPassword }) {
     }),
     prisma.user.update({
       where: { id: record.userId },
-      data: { passwordHash: hashPassword(newPassword) },
+      data: {
+        passwordHash: hashPassword(newPassword),
+        tokenVersion: { increment: 1 },
+      },
     }),
   ]);
   return { success: true };
@@ -338,4 +346,38 @@ export function ensureNotAdminModification(actor, target) {
   if (actor.role !== "ADMIN" && target.role === "ADMIN") {
     throw new AppError("Acesso negado: apenas ADMIN pode gerenciar usuários administradores", 403);
   }
+}
+/** Exportação dos próprios dados (direito de acesso/portabilidade). */
+export async function exportOwnData(user) {
+  const full = await prisma.user.findUnique({
+    where: { id: user.id },
+    include: {
+      advertiser: {
+        include: {
+          company: true,
+          campaigns: { include: { media: true, impressions: true } },
+        },
+      },
+    },
+  });
+  if (!full) throw new NotFoundError("Usuário não encontrado");
+  const { passwordHash, tokenVersion, ...safe } = full;
+  return { exportedAt: new Date().toISOString(), user: safe };
+}
+
+/** Exclusão da própria conta com confirmação de senha. */
+export async function deleteOwnAccount(user, password) {
+  const full = await prisma.user.findUnique({ where: { id: user.id } });
+  if (!full) throw new NotFoundError("Usuário não encontrado");
+  if (!comparePassword(password || "", full.passwordHash)) {
+    throw new UnauthorizedError("Senha incorreta");
+  }
+  if (full.role === "ADMIN") {
+    const admins = await prisma.user.count({ where: { role: "ADMIN" } });
+    if (admins <= 1) {
+      throw new AppError("O último administrador não pode excluir a própria conta", 409);
+    }
+  }
+  await prisma.user.delete({ where: { id: user.id } });
+  return { success: true };
 }

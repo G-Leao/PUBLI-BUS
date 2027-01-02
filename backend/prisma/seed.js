@@ -5,6 +5,10 @@ import bcrypt from "bcryptjs";
 const prisma = new PrismaClient();
 
 async function main() {
+  if (process.env.NODE_ENV === "production") {
+    console.error("Seed de desenvolvimento recusado em produção: ele cria contas com senhas conhecidas.");
+    process.exit(1);
+  }
   console.log("🌱 Iniciando seed de DESENVOLVIMENTO...");
 
   const passwordHash = (pwd) => bcrypt.hashSync(pwd, 10);

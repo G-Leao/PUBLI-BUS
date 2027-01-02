@@ -48,3 +48,10 @@ export const resetPassword = asyncHandler(async (req, res) => {
   });
   ok(res, result);
 });
+export const exportMe = asyncHandler(async (req, res) => {
+  ok(res, await authService.exportOwnData(req.user));
+});
+
+export const deleteMe = asyncHandler(async (req, res) => {
+  ok(res, await authService.deleteOwnAccount(req.user, req.body.password));
+});

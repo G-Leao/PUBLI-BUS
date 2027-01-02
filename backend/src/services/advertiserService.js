@@ -1,4 +1,5 @@
 import { prisma } from "../utils/prisma.js";
+import { paginationArgs } from "../utils/pagination.js";
 import { NotFoundError } from "../utils/AppError.js";
 import { hashPassword } from "./authService.js";
 import { conflictCheck } from "../utils/dbHelpers.js";
@@ -49,8 +50,7 @@ export async function listAdvertisers({ page = 1, limit = 50, search, user }) {
       where,
       include: ADVERTISER_INCLUDE,
       orderBy: { createdAt: "desc" },
-      skip: (page - 1) * limit,
-      take: limit,
+      ...paginationArgs(page, limit),
     }),
     prisma.advertiser.count({ where }),
   ]);
@@ -169,8 +169,8 @@ export async function updateAdvertiser(id, data) {
         ...(data.email !== undefined
           ? { email: (data.email || "").toLowerCase().trim() }
           : {}),
-        ...(data.password && data.password.length >= 6
-          ? { passwordHash: hashPassword(data.password) }
+        ...(data.password && data.password.length >= 8
+          ? { passwordHash: hashPassword(data.password), tokenVersion: { increment: 1 } }
           : {}),
       },
     });

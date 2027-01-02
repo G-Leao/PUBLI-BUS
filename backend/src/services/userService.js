@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../utils/prisma.js";
-import { NotFoundError } from "../utils/AppError.js";
+import { paginationArgs } from "../utils/pagination.js";
+import { NotFoundError, AppError } from "../utils/AppError.js";
 import { toSafeUser } from "../utils/serialize.js";
 import { ensureNotAdminModification, hashPassword } from "./authService.js";
 
@@ -23,8 +24,7 @@ export async function listUsers({ page = 1, limit = 50, search }) {
       where,
       include: USER_INCLUDE,
       orderBy: { createdAt: "desc" },
-      skip: (page - 1) * limit,
-      take: limit,
+      ...paginationArgs(page, limit),
     }),
     prisma.user.count({ where }),
   ]);
@@ -65,6 +65,15 @@ export async function updateUser(id, data, actor) {
   const current = await prisma.user.findUnique({ where: { id } });
   if (!current) throw new NotFoundError("Usuário não encontrado");
   ensureNotAdminModification(actor, current);
+  // Operador não promove ninguém (nem a si mesmo), não troca e-mail nem
+  // senha de outra conta: isso é exclusivo de administrador.
+  if (actor.role !== "ADMIN" && (data.role !== undefined || data.email !== undefined || data.password)) {
+    throw new AppError("Acesso negado: apenas ADMIN pode alterar papel, e-mail ou senha", 403);
+  }
+  if (current.role === "ADMIN" && data.role !== undefined && data.role !== "ADMIN") {
+    const admins = await prisma.user.count({ where: { role: "ADMIN" } });
+    if (admins <= 1) throw new AppError("O último administrador não pode ser rebaixado", 409);
+  }
 
   const payload = {
     ...(data.name !== undefined ? { name: data.name } : {}),
@@ -77,6 +86,7 @@ export async function updateUser(id, data, actor) {
   }
   if (data.password) {
     payload.passwordHash = hashPassword(data.password);
+    payload.tokenVersion = { increment: 1 };
   }
 
   const user = await prisma.user.update({
@@ -100,5 +110,10 @@ export async function removeUser(id, actor) {
   const current = await prisma.user.findUnique({ where: { id } });
   if (!current) throw new NotFoundError("Usuário não encontrado");
   ensureNotAdminModification(actor, current);
+  if (actor.id === id) throw new AppError("Use a exclusão da própria conta no perfil", 409);
+  if (current.role === "ADMIN") {
+    const admins = await prisma.user.count({ where: { role: "ADMIN" } });
+    if (admins <= 1) throw new AppError("O último administrador não pode ser excluído", 409);
+  }
   await prisma.user.delete({ where: { id } });
 }

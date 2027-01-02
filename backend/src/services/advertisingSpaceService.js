@@ -1,4 +1,5 @@
 import { prisma } from "../utils/prisma.js";
+import { paginationArgs } from "../utils/pagination.js";
 import { NotFoundError, AppError } from "../utils/AppError.js";
 import { BLOCKING_CAMPAIGN_STATUSES, buildCalendar, validatePeriod } from "./availability.js";
 
@@ -30,8 +31,7 @@ export async function listSpaces({ page = 1, limit = 100, status, busId, search 
       where,
       include: SPACE_INCLUDE,
       orderBy: { createdAt: "desc" },
-      skip: (page - 1) * limit,
-      take: limit,
+      ...paginationArgs(page, limit),
     }),
     prisma.advertisingSpace.count({ where }),
   ]);

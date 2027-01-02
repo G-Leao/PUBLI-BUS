@@ -12,7 +12,7 @@ const baseSchema = {
   name: z.string().min(2, "Nome é obrigatório"),
   type: z.string().min(1, "Tipo é obrigatório"),
   description: z.string().optional().nullable(),
-  price: z.coerce.number().nonnegative().optional(),
+  price: z.coerce.number().min(0).max(100000000).optional(),
   status: z.enum(["AVAILABLE", "OCCUPIED", "MAINTENANCE"]).optional(),
 };
 

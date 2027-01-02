@@ -1,4 +1,5 @@
 import { prisma } from "../utils/prisma.js";
+import { paginationArgs } from "../utils/pagination.js";
 import { NotFoundError, AppError, ConflictError } from "../utils/AppError.js";
 import {
   BLOCKING_CAMPAIGN_STATUSES,
@@ -169,8 +170,7 @@ export async function listCampaigns({ page = 1, limit = 100, status, search, use
       where,
       include: CAMPAIGN_INCLUDE,
       orderBy: { createdAt: "desc" },
-      skip: (page - 1) * limit,
-      take: limit,
+      ...paginationArgs(page, limit),
     }),
     prisma.campaign.count({ where }),
   ]);
