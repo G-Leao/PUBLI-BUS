@@ -23,10 +23,19 @@ export default function Register() {
   const [showOtp, setShowOtp] = useState(false);
   const [otpCode, setOtpCode] = useState("");
   const [otpHint, setOtpHint] = useState("");
+  const [accepted, setAccepted] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    if (!accepted) {
+      setError("Aceite os Termos de Uso e a Política de Privacidade para continuar");
+      return;
+    }
+    if (password.length < 8) {
+      setError("A senha precisa ter pelo menos 8 caracteres");
+      return;
+    }
     if (password !== confirmPassword) {
       setError("Passwords do not match");
       return;
@@ -221,6 +230,10 @@ export default function Register() {
             />
           </div>
         </div>
+            <label className="flex items-start gap-2 text-sm text-muted-foreground">
+              <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-1" />
+              <span>Li e aceito os <Link className="underline" to="/termos" target="_blank">Termos de Uso</Link> e a <Link className="underline" to="/privacidade" target="_blank">Política de Privacidade</Link>.</span>
+            </label>
         <Button
           type="submit"
           className="w-full h-12 font-medium"

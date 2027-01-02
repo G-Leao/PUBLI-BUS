@@ -352,6 +352,15 @@ function normalizeSessionUser(user) {
 // ---------------------------------------------------------------------------
 export const api = {
   auth: {
+    async exportData() {
+      const res = await request("/auth/me/export");
+      return res.data;
+    },
+    async deleteAccount(password) {
+      const res = await request("/auth/me", { method: "DELETE", body: { password } });
+      clearSession();
+      return res.data;
+    },
     async register({ name, email, password }) {
       const res = await request("/auth/register", {
         method: "POST",

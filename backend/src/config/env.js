@@ -45,6 +45,24 @@ if (!parsed.success) {
 
 export const env = parsed.data;
 
+if (env.NODE_ENV === "production") {
+  const secret = env.JWT_SECRET;
+  const placeholder = /troque|change|exemplo|example|publibus-secret|segredo/i.test(secret);
+  if (secret.length < 32 || placeholder) {
+    console.error(
+      "JWT_SECRET de produção precisa ter pelo menos 32 caracteres e não pode ser o valor de exemplo.",
+    );
+    process.exit(1);
+  }
+  for (const [name, value] of [["FRONTEND_URL", env.FRONTEND_URL], ["API_URL", env.API_URL]]) {
+    const first = value.split(",")[0].trim();
+    if (first.startsWith("http://") && !/localhost|127\.0\.0\.1/.test(first)) {
+      console.error(`${name} de produção precisa usar HTTPS fora de localhost.`);
+      process.exit(1);
+    }
+  }
+}
+
 export const isProduction = env.NODE_ENV === "production";
 
 /**
@@ -52,6 +70,9 @@ export const isProduction = env.NODE_ENV === "production";
  * de llamada (permite alternarlo en tests). Default: dev fuera de producción.
  */
 export function isAuthDevMode() {
+  // Em produção o modo dev nunca é ligado, mesmo com AUTH_DEV_MODE=true:
+  // OTP e link de redefinição não podem sair na resposta nem no log.
+  if (isProduction) return false;
   const raw = process.env.AUTH_DEV_MODE;
   if (raw !== undefined && raw !== "") {
     return String(raw).toLowerCase() === "true" || String(raw) === "1";

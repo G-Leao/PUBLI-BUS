@@ -9,7 +9,7 @@ const router = Router();
 const registerSchema = z.object({
   name: z.string().min(2, "Nome deve ter pelo menos 2 caracteres").optional(),
   email: z.string().email("E-mail inválido"),
-  password: z.string().min(6, "Senha deve ter pelo menos 6 caracteres"),
+  password: z.string().min(8, "Senha deve ter pelo menos 8 caracteres").max(128),
   role: z.enum(["ADVERTISER"]).optional(),
   companyId: z.string().uuid().optional(),
 });
@@ -36,7 +36,7 @@ const resetSchema = z
   .object({
     token: z.string().min(1).optional(),
     resetToken: z.string().min(1).optional(),
-    newPassword: z.string().min(6, "A nova senha deve ter pelo menos 6 caracteres"),
+    newPassword: z.string().min(8, "A nova senha deve ter pelo menos 8 caracteres").max(128),
   })
   .refine((v) => v.token || v.resetToken, {
     message: "Token de redefinição é obrigatório",
@@ -55,6 +55,7 @@ const updateMeSchema = z
     avatarUrl: z
       .string()
       .url("avatarUrl deve ser uma URL válida")
+      .refine((v) => /^https?:\/\//i.test(v), "avatarUrl precisa ser http ou https")
       .max(500)
       .optional()
       .nullable(),
@@ -69,6 +70,8 @@ router.post("/register", authLimiter, validate(registerSchema), ctrl.register);
 router.post("/login", authLimiter, validate(loginSchema), ctrl.login);
 router.get("/me", authMiddleware, ctrl.me);
 router.patch("/me", authMiddleware, validate(updateMeSchema), ctrl.updateMe);
+router.get("/me/export", authMiddleware, ctrl.exportMe);
+router.delete("/me", authMiddleware, authLimiter, validate(z.object({ password: z.string().min(1).max(128) })), ctrl.deleteMe);
 router.post("/verify-otp", otpLimiter, validate(otpSchema), ctrl.verifyOtp);
 router.post("/resend-otp", otpLimiter, validate(resendOtpSchema), ctrl.resendOtp);
 router.post("/forgot-password", authLimiter, validate(forgotSchema), ctrl.forgotPassword);

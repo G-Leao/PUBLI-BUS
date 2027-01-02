@@ -20,6 +20,8 @@ export default function Profile() {
   const [preview, setPreview] = useState(user?.avatarUrl || null);
   const [file, setFile] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleting, setDeleting] = useState(false);
 
   const chooseFile = (event) => {
     const selected = event.target.files?.[0];
@@ -49,6 +51,33 @@ export default function Profile() {
     }
   };
 
+  const exportData = async () => {
+    try {
+      const data = await localClient.api.auth.exportData();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "meus-dados-publibus.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      toast({ title: "Não foi possível exportar", description: error.message, variant: "destructive" });
+    }
+  };
+
+  const deleteAccount = async () => {
+    if (!window.confirm("Excluir sua conta e os dados ligados a ela? Esta ação não pode ser desfeita.")) return;
+    setDeleting(true);
+    try {
+      await localClient.api.auth.deleteAccount(deletePassword);
+      window.location.href = "/login";
+    } catch (error) {
+      toast({ title: "Não foi possível excluir", description: error.message, variant: "destructive" });
+      setDeleting(false);
+    }
+  };
+
   return <div className="space-y-6">
     <PageHeader title="Meu perfil" description="Gerencie suas informações pessoais e sua foto de perfil." />
     <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
@@ -65,6 +94,15 @@ export default function Profile() {
         <div className="space-y-2"><Label htmlFor="profile-name">Nome</Label><Input id="profile-name" value={name} onChange={(event) => setName(event.target.value)} /></div>
         <div className="space-y-2"><Label htmlFor="profile-email">E-mail</Label><Input id="profile-email" value={user?.email || ""} readOnly disabled /></div>
         <Button onClick={save} disabled={saving || name.trim().length < 2} className="gap-2"><Save className="h-4 w-4" />{saving ? "Salvando..." : "Salvar alterações"}</Button>
+      </section>
+      <section className="glass-card space-y-4 p-6">
+        <div><h2 className="text-lg font-semibold">Seus dados</h2><p className="text-sm text-muted-foreground">Exporte uma cópia dos seus dados ou exclua sua conta. Veja também a <a className="underline" href="/privacidade">Política de Privacidade</a> e os <a className="underline" href="/termos">Termos de Uso</a>.</p></div>
+        <Button variant="outline" onClick={exportData}>Exportar meus dados (JSON)</Button>
+        <div className="space-y-2">
+          <Label htmlFor="delete-password">Senha para confirmar a exclusão</Label>
+          <Input id="delete-password" type="password" autoComplete="current-password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} />
+        </div>
+        <Button variant="destructive" onClick={deleteAccount} disabled={deleting || !deletePassword}>{deleting ? "Excluindo..." : "Excluir minha conta"}</Button>
       </section>
     </div>
   </div>;

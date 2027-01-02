@@ -12,15 +12,15 @@ const relSchema = z.array(z.string().uuid()).optional();
 
 const createSchema = z.object({
   advertiserId: z.string().uuid().optional(),
-  name: z.string().min(2, "Nome é obrigatório"),
-  description: z.string().optional().nullable(),
+  name: z.string().min(2, "Nome é obrigatório").max(200),
+  description: z.string().max(2000).optional().nullable(),
   startDate: z.coerce.date().optional().nullable(),
   endDate: z.coerce.date().optional().nullable(),
-  budget: z.coerce.number().nonnegative().optional(),
+  budget: z.coerce.number().min(0).max(100000000).optional(),
   status: z
     .enum(["DRAFT", "SCHEDULED", "ACTIVE", "PAUSED", "FINISHED", "CANCELLED"])
     .optional(),
-  durationSeconds: z.coerce.number().int().nonnegative().optional(),
+  durationSeconds: z.coerce.number().int().min(0).max(3600).optional(),
   displayStartTime: z
     .string()
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Janela precisa estar no formato HH:MM")
@@ -36,10 +36,10 @@ const createSchema = z.object({
     .optional(),
   busIds: relSchema,
   spaceIds: relSchema,
-  mediaUrl: z.string().url().optional().nullable(),
+  mediaUrl: z.string().url().refine((v) => /^https?:\/\//i.test(v), "mediaUrl precisa ser http ou https").optional().nullable(),
   mediaType: z.string().optional().nullable(),
   mediaFileName: z.string().optional().nullable(),
-  mediaFileSize: z.coerce.number().optional().nullable(),
+  mediaFileSize: z.coerce.number().min(0).max(524288000).optional().nullable(),
 });
 
 const updateSchema = createSchema.partial();

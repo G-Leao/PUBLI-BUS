@@ -1,5 +1,4 @@
-import jwt from "jsonwebtoken";
-import { env } from "../config/env.js";
+import { verifySessionToken } from "../utils/token.js";
 import { AppError, UnauthorizedError } from "../utils/AppError.js";
 import { prisma } from "../utils/prisma.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -26,7 +25,7 @@ export const authMiddleware = asyncHandler(async (req, res, next) => {
 
   let payload;
   try {
-    payload = jwt.verify(token, env.JWT_SECRET);
+    payload = verifySessionToken(token);
   } catch {
     throw new UnauthorizedError("Token inválido ou expirado");
   }
@@ -36,6 +35,9 @@ export const authMiddleware = asyncHandler(async (req, res, next) => {
     include: USER_INCLUDE,
   });
   if (!user) throw new UnauthorizedError("Usuário não encontrado");
+  if ((payload.tv ?? 0) !== (user.tokenVersion ?? 0)) {
+    throw new UnauthorizedError("Sessão revogada. Entre novamente.");
+  }
 
   req.user = user;
   req.tokenPayload = payload;
@@ -48,7 +50,7 @@ export const optionalAuth = asyncHandler(async (req, res, next) => {
   if (!token) return next();
 
   try {
-    const payload = jwt.verify(token, env.JWT_SECRET);
+    const payload = verifySessionToken(token);
     const user = await prisma.user.findUnique({
       where: { id: payload.sub },
       include: USER_INCLUDE,

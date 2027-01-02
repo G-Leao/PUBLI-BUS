@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { authMiddleware } from "../middlewares/authMiddleware.js";
+import { uploadLimiter } from "../middlewares/rateLimit.js";
 import {
   uploadMiddleware,
   handleUploadError,
@@ -15,6 +16,7 @@ const router = Router();
 router.post(
   "/",
   authMiddleware,
+  uploadLimiter,
   uploadMiddleware.single("file"),
   handleUploadError,
   async (req, res) => {

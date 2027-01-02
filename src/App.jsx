@@ -21,6 +21,7 @@ import ForgotPassword from "@/pages/ForgotPassword";
 import ResetPassword from "@/pages/ResetPassword";
 import Player from "@/pages/Player";
 import Profile from "@/pages/Profile";
+import { PrivacyPolicy, TermsOfUse } from "@/pages/Legal";
 import { ThemeProvider } from "next-themes";
 import { Navigate } from "react-router-dom";
 
@@ -49,6 +50,8 @@ const AuthenticatedApp = () => {
       <Route path="/register" element={<Register />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/privacidade" element={<PrivacyPolicy />} />
+      <Route path="/termos" element={<TermsOfUse />} />
       <Route
         element={
           <ProtectedRoute

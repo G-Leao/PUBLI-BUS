@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
 import { env } from "../config/env.js";
+import { assertValidSignature } from "../utils/fileSignature.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const UPLOADS_DIR = path.resolve(__dirname, "../../uploads");
@@ -51,6 +52,7 @@ function buildLocalUrl(fileName) {
  */
 class LocalStorageDriver {
   async upload({ buffer, mimetype, originalName }) {
+    assertValidSignature(buffer, mimetype);
     await fs.mkdir(UPLOADS_DIR, { recursive: true });
     const ext = path.extname(originalName || "").toLowerCase();
     const safeExt = allowedExtensions().includes(ext) ? ext : "";
@@ -99,6 +101,7 @@ class SupabaseStorageDriver {
   }
 
   async upload({ buffer, mimetype, originalName }) {
+    assertValidSignature(buffer, mimetype);
     if (!this.#client) throw new Error("Cliente Supabase ainda não iniciado");
     const ext = path.extname(originalName || "").toLowerCase();
     const safeExt = allowedExtensions().includes(ext) ? ext : "";

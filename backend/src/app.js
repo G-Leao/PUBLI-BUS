@@ -43,7 +43,7 @@ app.use(
 );
 
 app.use(express.json({ limit: "2mb" }));
-app.use(express.urlencoded({ extended: true }));
+app.use(express.urlencoded({ extended: true, limit: "2mb" }));
 
 // Arquivos enviados (storage local de desenvolvimento)
 app.use(
@@ -51,6 +51,11 @@ app.use(
   express.static(path.resolve(__dirname, "../uploads"), {
     maxAge: "30d",
     immutable: true,
+    setHeaders(res) {
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+      res.setHeader("Content-Disposition", "inline");
+    },
   }),
 );
 
@@ -60,8 +65,14 @@ app.use((req, res, next) => {
   const start = Date.now();
   res.on("finish", () => {
     const ms = Date.now() - start;
-    console.log(`${req.method} ${req.originalUrl} ${res.statusCode} - ${ms}ms`);
+    console.log(`${req.method} ${req.path} ${res.statusCode} - ${ms}ms`);
   });
+  next();
+});
+
+// Respostas da API carregam dados da conta: nunca em cache compartilhado.
+app.use("/api", (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
   next();
 });
 

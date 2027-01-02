@@ -494,6 +494,21 @@ Ainda **não** está pronto / não confirmado:
 - [ ] Limpeza dos arquivos legados duplicados no backend (ver nota na
       estrutura)
 
+## Segurança e privacidade
+
+- Modo de desenvolvimento da autenticação nunca é ligado em produção: OTP e
+  link de redefinição não saem na resposta nem no log, e o seed de
+  desenvolvimento é recusado com `NODE_ENV=production`.
+- Trocar a senha revoga as sessões anteriores (`tokenVersion`, migration
+  `20270102120000_token_version`). Operador não promove usuários nem troca
+  e-mail ou senha de outra conta, e prova de exibição só é registrada por
+  operador ou administrador, com arte aprovada.
+- Upload confere a assinatura real do arquivo, paginação tem teto e as
+  respostas da API não são cacheadas.
+- Política de Privacidade em `/privacidade` e Termos de Uso em `/termos`.
+  No perfil, o usuário exporta os próprios dados e exclui a própria conta.
+- Reporte de vulnerabilidade e limites conhecidos em `SECURITY.md`.
+
 ## Documentação complementar
 
 A raiz do repositório contém documentos de acompanhamento do desenvolvimento
